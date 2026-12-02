@@ -58,13 +58,16 @@ public final class ItemSourceFactory {
         boolean projecte = Services.PLATFORM.isModLoaded("projecte");
         boolean functionalStorage = Services.PLATFORM.isModLoaded("functionalstorage");
         boolean storageDrawers = Services.PLATFORM.isModLoaded("storagedrawers");
-        Set<Object> seenNetworks = (ae2 || refinedStorage || functionalStorage || storageDrawers)
+        boolean beyondDimensions = Services.PLATFORM.isModLoaded("beyonddimensions");
+        Set<Object> seenNetworks = (ae2 || refinedStorage || functionalStorage || storageDrawers || beyondDimensions)
                 ? Collections.newSetFromMap(new IdentityHashMap<>()) : null;
+        LabeledSource dimensionalNetwork = beyondDimensions ? BdItemSource.ofPlayer(player, seenNetworks) : null;
 
         if (scanRange > 0) {
             addNearbyContainers(player, scanRange, out, blacklist, extraSources, ae2, refinedStorage,
-                    seenNetworks, backpacks, functionalStorage, storageDrawers);
+                    seenNetworks, backpacks, functionalStorage, storageDrawers, beyondDimensions);
         }
+        if (dimensionalNetwork != null) out.add(dimensionalNetwork);
         if (ae2) Ae2ItemSource.addWireless(player, seenNetworks, out);
         if (backpacks) SophisticatedBackpackSource.addBackpacks(player, out);
         if (projecte) AlchBagSource.addBags(player, out);
@@ -80,7 +83,8 @@ public final class ItemSourceFactory {
     private static void addNearbyContainers(ServerPlayer player, int range, List<LabeledSource> out,
                                             DepositBlacklist blacklist, Set<ResourceLocation> extraSources,
                                             boolean ae2, boolean refinedStorage, Set<Object> seenNetworks,
-                                            boolean backpacks, boolean functionalStorage, boolean storageDrawers) {
+                                            boolean backpacks, boolean functionalStorage, boolean storageDrawers,
+                                            boolean beyondDimensions) {
         Level level = player.level();
         BlockPos center = player.blockPosition();
         Set<Long> mergedChests = new HashSet<>();
@@ -109,6 +113,8 @@ public final class ItemSourceFactory {
                         addDoubleChest(level, be, pos, state, block, blacklist, mergedChests, out);
                         continue;
                     }
+
+                    if (beyondDimensions && BdItemSource.addPathway(be, seenNetworks, out)) continue;
 
                     if (ae2) {
                         LabeledSource network = Ae2ItemSource.tryCreate(be, seenNetworks, player);

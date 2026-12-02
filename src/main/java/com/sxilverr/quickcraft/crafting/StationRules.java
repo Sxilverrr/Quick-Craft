@@ -43,11 +43,13 @@ public final class StationRules {
             block("minecraft", Station.STONECUTTER, "minecraft:stonecutter"),
 
             block("refinedstorage", Station.CRAFTING, "refinedstorage:crafting_grid"),
-            inventory("ae2", Station.CRAFTING, "ae2:wireless_crafting_terminal"),
-            inventory("ae2wtlib", Station.CRAFTING, StackRequirement.flag("crafting", "ae2wtlib:has_crafting_terminal"),
+            carried("ae2", Station.CRAFTING, "ae2:wireless_crafting_terminal"),
+            carried("ae2wtlib", Station.CRAFTING, StackRequirement.flag("crafting", "ae2wtlib:has_crafting_terminal"),
                     "ae2wtlib:wireless_universal_terminal"),
             inventory("refinedstorageaddons", Station.CRAFTING, StackRequirement.ENERGY,
                     "refinedstorageaddons:wireless_crafting_grid"),
+            block("beyonddimensions", Station.CRAFTING, "beyonddimensions:net_terminal_block"),
+            carried("beyonddimensions", Station.CRAFTING, "beyonddimensions:net_terminal_item"),
             inventory("refinedstorageaddons", Station.CRAFTING, "refinedstorageaddons:creative_wireless_crafting_grid"),
             block("toms_storage", Station.CRAFTING, "toms_storage:ts.storage_terminal", "toms_storage:ts.crafting_terminal",
                     "toms_storage:storage_terminal", "toms_storage:crafting_terminal"),
@@ -122,7 +124,11 @@ public final class StationRules {
     }
 
     private static Rule carried(String modId, Station station, String... ids) {
-        return new Rule(modId, Kind.CARRIED, EnumSet.of(station), List.of(ids), StackRequirement.NONE);
+        return carried(modId, station, StackRequirement.NONE, ids);
+    }
+
+    private static Rule carried(String modId, Station station, StackRequirement requirement, String... ids) {
+        return new Rule(modId, Kind.CARRIED, EnumSet.of(station), List.of(ids), requirement);
     }
 
     private static Rule upgrade(String modId, Station station, String... ids) {

@@ -61,6 +61,7 @@ dependencies {
 
     modCompileOnly("curse.maven:applied-energistics-2-223794:7148487")
     modCompileOnly("curse.maven:refined-storage-243076:4844585")
+    modCompileOnly("curse.maven:beyond-dimensions-1222890:9714414")
     modCompileOnly("curse.maven:toms-storage-378609:6418133")
     modCompileOnly("maven.modrinth:sophisticated-core:1.20.1-1.3.65.2126")
     modCompileOnly("maven.modrinth:sophisticated-backpacks:1.20.1-3.24.59.1960")

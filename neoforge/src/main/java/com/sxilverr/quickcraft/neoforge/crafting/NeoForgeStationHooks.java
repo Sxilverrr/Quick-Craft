@@ -34,6 +34,7 @@ public class NeoForgeStationHooks implements IStationHooks {
         if (ModList.get().isLoaded("ae2") && Ae2Stations.craftingTerminalNearby(level, player.blockPosition(), Stations.RANGE)) {
             sink.offer(Station.CRAFTING, StationRules.item("ae2:crafting_terminal"), StationSink.PART);
         }
+        if (ModList.get().isLoaded("beyonddimensions")) BdStations.scan(player, sink);
         if (ModList.get().isLoaded("sophisticatedstorage")) SsStorageStations.scan(player, sink);
         if (ModList.get().isLoaded("sophisticatedbackpacks")) SbBackpackStations.scan(player, sink);
         if (ModList.get().isLoaded("travelersbackpack")) TbBackpackStations.scan(player, sink);

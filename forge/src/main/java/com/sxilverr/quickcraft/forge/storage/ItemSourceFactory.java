@@ -56,8 +56,10 @@ public final class ItemSourceFactory {
         boolean projecte = ModList.get().isLoaded("projecte");
         boolean functionalStorage = ModList.get().isLoaded("functionalstorage");
         boolean storageDrawers = ModList.get().isLoaded("storagedrawers");
-        Set<Object> seenNetworks = (ae2 || refinedStorage || functionalStorage || storageDrawers)
+        boolean beyondDimensions = ModList.get().isLoaded("beyonddimensions");
+        Set<Object> seenNetworks = (ae2 || refinedStorage || functionalStorage || storageDrawers || beyondDimensions)
                 ? Collections.newSetFromMap(new IdentityHashMap<>()) : null;
+        LabeledSource dimensionalNetwork = beyondDimensions ? BdItemSource.ofPlayer(player, seenNetworks) : null;
         Set<Object> tomsSeen = toms ? Collections.newSetFromMap(new IdentityHashMap<>()) : null;
 
         Set<ResourceLocation> extraSources = QuickCraftConfig.extraSources();
@@ -65,8 +67,9 @@ public final class ItemSourceFactory {
 
         if (scanRange > 0) {
             addNearbyContainers(player, scanRange, out, ae2, refinedStorage, toms, backpacks, functionalStorage,
-                    storageDrawers, seenNetworks, tomsSeen, blacklist, extraSources);
+                    storageDrawers, beyondDimensions, seenNetworks, tomsSeen, blacklist, extraSources);
         }
+        if (dimensionalNetwork != null) out.add(dimensionalNetwork);
         if (ae2) Ae2ItemSource.addWireless(player, seenNetworks, out);
         if (refinedStorage) RsItemSource.addWireless(player, seenNetworks, out);
         if (toms) TomsStorageItemSource.addWireless(player, tomsSeen, out);
@@ -83,7 +86,7 @@ public final class ItemSourceFactory {
 
     private static void addNearbyContainers(ServerPlayer player, int range, List<LabeledSource> out,
                                             boolean ae2, boolean refinedStorage, boolean toms, boolean backpacks,
-                                            boolean functionalStorage, boolean storageDrawers,
+                                            boolean functionalStorage, boolean storageDrawers, boolean beyondDimensions,
                                             Set<Object> seenNetworks, Set<Object> tomsSeen,
                                             DepositBlacklist blacklist, Set<ResourceLocation> extraSources) {
         Level level = player.level();
@@ -120,6 +123,8 @@ public final class ItemSourceFactory {
                         addDoubleChest(level, be, pos, state, block, blacklist, mergedChests, out);
                         continue;
                     }
+
+                    if (beyondDimensions && BdItemSource.addPathway(be, seenNetworks, out)) continue;
 
                     addBlockSource(be, blacklist, extraSources, out);
                     if (ae2) {

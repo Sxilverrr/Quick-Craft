@@ -13,9 +13,11 @@ import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.KeyCounter;
 import appeng.api.storage.StorageHelper;
-import appeng.api.util.DimensionalBlockPos;
-import appeng.blockentity.networking.WirelessAccessPointBlockEntity;
+import appeng.helpers.WirelessTerminalMenuHost;
+import appeng.integration.modules.curios.CuriosIntegration;
 import appeng.items.tools.powered.WirelessTerminalItem;
+import appeng.menu.locator.ItemMenuHostLocator;
+import appeng.menu.locator.MenuLocators;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -26,6 +28,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.neoforged.neoforge.items.IItemHandler;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -62,21 +65,29 @@ public final class Ae2ItemSource implements ItemSource {
 
     public static void addWireless(ServerPlayer player, Set<Object> seenNetworks, List<LabeledSource> out) {
         var inv = player.getInventory();
-        for (int i = 0; i < inv.getContainerSize(); i++) {
-            ItemStack stack = inv.getItem(i);
-            if (stack.isEmpty() || !(stack.getItem() instanceof WirelessTerminalItem terminal)) continue;
-            IGrid grid;
-            try {
-                grid = terminal.getLinkedGrid(stack, player.level(), message -> {
-                });
-            } catch (RuntimeException e) {
-                continue;
-            }
-            if (!withinWirelessRange(grid, player)) continue;
-            ItemStack icon = stack.copy();
-            ItemSource source = fromGrid(grid, seenNetworks, player, icon);
-            if (source != null) out.add(new LabeledSource("ae2w:" + i, Component.translatable("quickcraft.source.wireless", Component.translatable("quickcraft.source.me_system")), icon, null, source, true));
+        for (int i = 0; i < inv.getContainerSize(); i++) addTerminal(player, inv.getItem(i), MenuLocators.forInventorySlot(i), "ae2w:" + i, seenNetworks, out);
+        try {
+            IItemHandler curios = player.getCapability(CuriosIntegration.ITEM_HANDLER);
+            if (curios == null) return;
+            for (int i = 0; i < curios.getSlots(); i++) addTerminal(player, curios.getStackInSlot(i), MenuLocators.forCurioSlot(i), "ae2c:" + i, seenNetworks, out);
+        } catch (RuntimeException | LinkageError e) {
+            return;
         }
+    }
+
+    private static void addTerminal(ServerPlayer player, ItemStack stack, ItemMenuHostLocator locator, String id, Set<Object> seenNetworks, List<LabeledSource> out) {
+        if (stack.isEmpty() || !(stack.getItem() instanceof WirelessTerminalItem terminal)) return;
+        IGrid grid;
+        try {
+            if (!(terminal.getMenuHost(player, locator, null) instanceof WirelessTerminalMenuHost<?> host) || !host.getLinkStatus().connected()) return;
+            IGridNode node = host.getActionableNode();
+            grid = node == null ? null : node.getGrid();
+        } catch (RuntimeException | LinkageError e) {
+            return;
+        }
+        ItemStack icon = stack.copy();
+        ItemSource source = fromGrid(grid, seenNetworks, player, icon);
+        if (source != null) out.add(new LabeledSource(id, Component.translatable("quickcraft.source.wireless", Component.translatable("quickcraft.source.me_system")), icon, null, source, true));
     }
 
     private static ItemSource fromGrid(IGrid grid, Set<Object> seenNetworks, ServerPlayer player, ItemStack icon) {
@@ -86,25 +97,6 @@ public final class Ae2ItemSource implements ItemSource {
         if (energy == null || storage == null || storage.getInventory() == null) return null;
         if (!energy.isNetworkPowered()) return null;
         return new Ae2ItemSource(storage, energy, IActionSource.ofPlayer(player), icon);
-    }
-
-    private static boolean withinWirelessRange(IGrid grid, ServerPlayer player) {
-        if (grid == null) return false;
-        try {
-            for (WirelessAccessPointBlockEntity wap : grid.getMachines(WirelessAccessPointBlockEntity.class)) {
-                if (!wap.isActive()) continue;
-                DimensionalBlockPos loc = wap.getLocation();
-                if (loc.getLevel() != player.level()) continue;
-                double range = wap.getRange();
-                double dx = loc.getPos().getX() - player.getX();
-                double dy = loc.getPos().getY() - player.getY();
-                double dz = loc.getPos().getZ() - player.getZ();
-                if (dx * dx + dy * dy + dz * dz <= range * range) return true;
-            }
-        } catch (RuntimeException | LinkageError e) {
-            return false;
-        }
-        return false;
     }
 
     private static ItemStack driveIcon() {

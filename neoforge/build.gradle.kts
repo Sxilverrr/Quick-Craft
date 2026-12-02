@@ -57,6 +57,7 @@ dependencies {
     compileOnly("curse.maven:projecte-226410:6611984")
     modCompileOnly("top.theillusivec4.curios:curios-neoforge:9.5.1+1.21.1")
     compileOnly("curse.maven:refined-storage-243076:8211701")
+    compileOnly("curse.maven:beyond-dimensions-1222890:9713530")
     modCompileOnly("maven.modrinth:emi:1.1.24+1.21.1+neoforge")
     modCompileOnly("curse.maven:just-enough-resources-240630:6174588")
     modCompileOnly("maven.modrinth:sophisticated-core:1.21.1-1.4.88.2283")
