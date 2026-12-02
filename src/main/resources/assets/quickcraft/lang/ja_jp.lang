@@ -67,6 +67,7 @@ quickcraft.source.my_inventory=自分のインベントリ
 quickcraft.source.double_chest=ラージチェスト
 quickcraft.source.me_system=MEシステム
 quickcraft.source.rs_system=RSシステム
+quickcraft.source.wireless=%s（ワイヤレス）
 
 quickcraft.ingredients.title=材料（%s）
 quickcraft.ingredients.pin=固定

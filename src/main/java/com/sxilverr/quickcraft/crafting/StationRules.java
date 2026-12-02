@@ -89,6 +89,9 @@ public final class StationRules {
 
             upgrade("travelersbackpack", Station.CRAFTING, "travelersbackpack:travelers_backpack"),
             inventory("craftingcraft", Station.CRAFTING, "craftingcraft:portable_crafting_table"),
+            inventory("actuallyadditions", Station.CRAFTING, "actuallyadditions:item_crafter_on_a_stick"),
+            inventory("extendedcrafting", Station.CRAFTING, "extendedcrafting:handheld_table"),
+            block("slabmachines", Station.CRAFTING, "slabmachines:workbench_slab", "slabmachines:crafting_station_slab"),
 
             block("tconstruct", Station.CRAFTING, "tconstruct:tooltables@0"),
             block("twilightforest", Station.CRAFTING, "twilightforest:uncrafting_table"),

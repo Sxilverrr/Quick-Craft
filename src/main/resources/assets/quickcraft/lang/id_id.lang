@@ -67,6 +67,7 @@ quickcraft.source.my_inventory=Barang Bawaan Saya
 quickcraft.source.double_chest=Peti Ganda
 quickcraft.source.me_system=Sistem ME
 quickcraft.source.rs_system=Sistem RS
+quickcraft.source.wireless=%s (Nirkabel)
 
 quickcraft.ingredients.title=Bahan (%s)
 quickcraft.ingredients.pin=Sematkan

@@ -67,6 +67,7 @@ quickcraft.source.my_inventory=Túi đồ của tôi
 quickcraft.source.double_chest=Rương đôi
 quickcraft.source.me_system=Hệ thống ME
 quickcraft.source.rs_system=Hệ thống RS
+quickcraft.source.wireless=%s (không dây)
 
 quickcraft.ingredients.title=Nguyên liệu (%s)
 quickcraft.ingredients.pin=Ghim

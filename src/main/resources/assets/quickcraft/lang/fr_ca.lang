@@ -67,6 +67,7 @@ quickcraft.source.my_inventory=Mon inventaire
 quickcraft.source.double_chest=Coffre double
 quickcraft.source.me_system=Système ME
 quickcraft.source.rs_system=Système RS
+quickcraft.source.wireless=%s (sans fil)
 
 quickcraft.ingredients.title=Ingrédients (%s)
 quickcraft.ingredients.pin=Fixer

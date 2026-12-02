@@ -67,6 +67,7 @@ quickcraft.source.my_inventory=내 보관함
 quickcraft.source.double_chest=큰 상자
 quickcraft.source.me_system=ME 시스템
 quickcraft.source.rs_system=RS 시스템
+quickcraft.source.wireless=%s (무선)
 
 quickcraft.ingredients.title=재료 (%s)
 quickcraft.ingredients.pin=고정

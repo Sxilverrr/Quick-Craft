@@ -28,13 +28,17 @@ public final class Reflect {
 
     public static Method methodByName(Class<?> owner, String name, int paramCount) {
         if (owner == null) return null;
-        for (Class<?> c = owner; c != null; c = c.getSuperclass()) {
-            for (Method m : c.getMethods()) {
-                if (m.getName().equals(name) && m.getParameterTypes().length == paramCount) {
-                    m.setAccessible(true);
-                    return m;
+        try {
+            for (Class<?> c = owner; c != null; c = c.getSuperclass()) {
+                for (Method m : c.getMethods()) {
+                    if (m.getName().equals(name) && m.getParameterTypes().length == paramCount) {
+                        m.setAccessible(true);
+                        return m;
+                    }
                 }
             }
+        } catch (Throwable t) {
+            return null;
         }
         return null;
     }

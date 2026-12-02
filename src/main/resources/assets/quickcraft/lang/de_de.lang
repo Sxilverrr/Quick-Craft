@@ -67,6 +67,7 @@ quickcraft.source.my_inventory=Mein Inventar
 quickcraft.source.double_chest=Doppeltruhe
 quickcraft.source.me_system=ME-System
 quickcraft.source.rs_system=RS-System
+quickcraft.source.wireless=%s (kabellos)
 
 quickcraft.ingredients.title=Zutaten (%s)
 quickcraft.ingredients.pin=Fixieren

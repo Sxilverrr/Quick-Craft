@@ -67,6 +67,7 @@ quickcraft.source.my_inventory=Envanterim
 quickcraft.source.double_chest=Çift Sandık
 quickcraft.source.me_system=ME Sistemi
 quickcraft.source.rs_system=RS Sistemi
+quickcraft.source.wireless=%s (Kablosuz)
 
 quickcraft.ingredients.title=Malzeme (%s)
 quickcraft.ingredients.pin=Sabitle

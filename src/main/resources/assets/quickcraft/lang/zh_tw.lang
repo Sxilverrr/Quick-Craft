@@ -67,6 +67,7 @@ quickcraft.source.my_inventory=我的物品欄
 quickcraft.source.double_chest=大型儲物箱
 quickcraft.source.me_system=ME 系統
 quickcraft.source.rs_system=RS 系統
+quickcraft.source.wireless=%s（無線）
 
 quickcraft.ingredients.title=材料（%s）
 quickcraft.ingredients.pin=固定

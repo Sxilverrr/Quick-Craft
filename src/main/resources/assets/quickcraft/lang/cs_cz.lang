@@ -67,6 +67,7 @@ quickcraft.source.my_inventory=Můj inventář
 quickcraft.source.double_chest=Dvojitá truhla
 quickcraft.source.me_system=Systém ME
 quickcraft.source.rs_system=Systém RS
+quickcraft.source.wireless=%s (bezdrátově)
 
 quickcraft.ingredients.title=Suroviny (%s)
 quickcraft.ingredients.pin=Připnout

@@ -55,6 +55,7 @@ public final class ItemSourceFactory {
         if (scanRange > 0) {
             addNearbyContainers(player, scanRange, out, seenNetworks, blacklist, extraSources);
         }
+        Ae2ItemSource.addWireless(player, seenNetworks, out);
         if (ProjectESupport.available()) AlchBagSource.addBags(player, out);
         addInventoryItemSources(player, extraSources, blacklist, out);
 

@@ -3,6 +3,7 @@ package com.sxilverr.quickcraft.integration.ae2;
 import com.sxilverr.quickcraft.util.Reflect;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
+import net.minecraft.world.World;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationHandler;
@@ -40,6 +41,18 @@ public final class Ae2Support {
 
     private static Class<?> actionSourceClass;
     private static Constructor<?> playerSourceCtor;
+
+    private static Class<?> termHandlerClass;
+    private static Class<?> boostedTermClass;
+    private static Class<?> actionHostClass;
+    private static Object locatables;
+    private static Method getEncryptionKey;
+    private static Method hasPower;
+    private static Method hasInfiniteRange;
+    private static Method getLocatableBy;
+    private static Method getActionableNode;
+    private static Method rangeCheck;
+    private static Constructor<?> guiObjectCtor;
 
     private Ae2Support() {
     }
@@ -106,6 +119,8 @@ public final class Ae2Support {
             }
         }
 
+        resolveWireless(actionHost);
+
         return getGridNode != null && getGrid != null && getCache != null && getInventory != null
                 && createStack != null && getStorageList != null && getStackSize != null
                 && createItemStack != null && extractItems != null && injectItems != null
@@ -121,6 +136,54 @@ public final class Ae2Support {
         Class<?> itemChannelClass = Reflect.cls("appeng.api.storage.channels.IItemStorageChannel");
         if (itemChannelClass == null) return null;
         return Reflect.invoke(Reflect.methodByName(storage.getClass(), "getStorageChannel", 1), storage, itemChannelClass);
+    }
+
+    private static void resolveWireless(Class<?> actionHost) {
+        termHandlerClass = Reflect.cls("appeng.api.features.IWirelessTermHandler");
+        getEncryptionKey = Reflect.methodByName(termHandlerClass, "getEncryptionKey", 1);
+        hasPower = Reflect.methodByName(termHandlerClass, "hasPower", 3);
+        boostedTermClass = Reflect.cls("p455w0rd.ae2wtlib.api.ICustomWirelessTerminalItem");
+        hasInfiniteRange = Reflect.method(boostedTermClass, "hasInfiniteRange", ItemStack.class);
+        actionHostClass = actionHost;
+        getActionableNode = Reflect.methodByName(actionHost, "getActionableNode", 0);
+
+        Object api = Reflect.invoke(Reflect.method(Reflect.cls("appeng.api.AEApi"), "instance"), null);
+        Object registries = api == null ? null : Reflect.invoke(Reflect.methodByName(api.getClass(), "registries", 0), api);
+        locatables = registries == null ? null : Reflect.invoke(Reflect.methodByName(registries.getClass(), "locatable", 0), registries);
+        getLocatableBy = Reflect.method(Reflect.cls("appeng.api.features.ILocatableRegistry"), "getLocatableBy", long.class);
+
+        Class<?> guiObject = Reflect.cls("appeng.helpers.WirelessTerminalGuiObject");
+        rangeCheck = Reflect.methodByName(guiObject, "rangeCheck", 0);
+        try {
+            guiObjectCtor = guiObject == null ? null : guiObject.getConstructor(termHandlerClass, ItemStack.class,
+                    EntityPlayer.class, World.class, int.class, int.class, int.class);
+        } catch (Throwable ignored) {
+            guiObjectCtor = null;
+        }
+    }
+
+    static Object wirelessGrid(ItemStack stack, EntityPlayer player, int slot) {
+        Object item = stack.getItem();
+        if (guiObjectCtor == null || locatables == null || actionHostClass == null || !termHandlerClass.isInstance(item)) return null;
+        if (!Reflect.boolValue(Reflect.invoke(hasPower, item, player, 0.5D, stack), false)) return null;
+        long key;
+        try {
+            key = Long.parseLong(String.valueOf(Reflect.invoke(getEncryptionKey, item, stack)));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        Object host = Reflect.invoke(getLocatableBy, locatables, key);
+        Object node = actionHostClass.isInstance(host) ? Reflect.invoke(getActionableNode, host) : null;
+        Object grid = node == null ? null : Reflect.invoke(getGrid, node);
+        if (grid == null) return null;
+        if (boostedTermClass != null && boostedTermClass.isInstance(item)
+                && Reflect.boolValue(Reflect.invoke(hasInfiniteRange, item, stack), false)) return grid;
+        try {
+            Object terminal = guiObjectCtor.newInstance(item, stack, player, player.world, slot, 0, 0);
+            return Reflect.boolValue(Reflect.invoke(rangeCheck, terminal), false) ? grid : null;
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     static Object gridOf(Object gridHost) {

@@ -22,12 +22,15 @@ public final class BaubleSlots {
         getHandler = Reflect.method(Reflect.cls("baubles.api.BaublesApi"), "getBaublesHandler", EntityPlayer.class);
     }
 
-    public static ItemStack find(EntityPlayer player, StationRules.ItemRule entry) {
+    public static IItemHandler handler(EntityPlayer player) {
         resolve();
-        if (getHandler == null) return ItemStack.EMPTY;
         Object handler = Reflect.invoke(getHandler, null, player);
-        if (!(handler instanceof IItemHandler)) return ItemStack.EMPTY;
-        IItemHandler slots = (IItemHandler) handler;
+        return handler instanceof IItemHandler ? (IItemHandler) handler : null;
+    }
+
+    public static ItemStack find(EntityPlayer player, StationRules.ItemRule entry) {
+        IItemHandler slots = handler(player);
+        if (slots == null) return ItemStack.EMPTY;
         for (int i = 0; i < slots.getSlots(); i++) {
             ItemStack stack = slots.getStackInSlot(i);
             if (StationScan.matches(stack, entry)) return stack;

@@ -1,5 +1,6 @@
 package com.sxilverr.quickcraft.integration.ae2;
 
+import com.sxilverr.quickcraft.crafting.BaubleSlots;
 import com.sxilverr.quickcraft.storage.ItemSource;
 import com.sxilverr.quickcraft.storage.LabeledSource;
 import com.sxilverr.quickcraft.util.Reg;
@@ -8,6 +9,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.TextComponentTranslation;
+import net.minecraftforge.items.IItemHandler;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -40,6 +42,29 @@ public final class Ae2ItemSource implements ItemSource {
         BlockPos pos = tile.getPos();
         return new LabeledSource("ae2:" + pos.getX() + "," + pos.getY() + "," + pos.getZ(),
                 new TextComponentTranslation("quickcraft.source.me_system"), icon, pos, source, true);
+    }
+
+    public static void addWireless(EntityPlayerMP player, Set<Object> seenNetworks, List<LabeledSource> out) {
+        if (!Ae2Support.available()) return;
+        for (int i = 0; i < player.inventory.getSizeInventory(); i++) {
+            addTerminal(player, player.inventory.getStackInSlot(i), i, "ae2w:" + i, seenNetworks, out);
+        }
+        IItemHandler baubles = BaubleSlots.handler(player);
+        if (baubles == null) return;
+        for (int i = 0; i < baubles.getSlots(); i++) {
+            addTerminal(player, baubles.getStackInSlot(i), i, "ae2b:" + i, seenNetworks, out);
+        }
+    }
+
+    private static void addTerminal(EntityPlayerMP player, ItemStack stack, int slot, String id,
+                                    Set<Object> seenNetworks, List<LabeledSource> out) {
+        if (stack.isEmpty()) return;
+        ItemStack icon = stack.copy();
+        icon.setCount(1);
+        ItemSource source = fromGrid(Ae2Support.wirelessGrid(stack, player, slot), seenNetworks, player, icon);
+        if (source == null) return;
+        out.add(new LabeledSource(id, new TextComponentTranslation("quickcraft.source.wireless",
+                new TextComponentTranslation("quickcraft.source.me_system")), icon, null, source, true));
     }
 
     private static ItemSource fromGrid(Object grid, Set<Object> seenNetworks, EntityPlayerMP player, ItemStack icon) {

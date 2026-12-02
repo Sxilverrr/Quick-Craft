@@ -67,6 +67,7 @@ quickcraft.source.my_inventory=Мій інвентар
 quickcraft.source.double_chest=Подвійна скриня
 quickcraft.source.me_system=Система ME
 quickcraft.source.rs_system=Система RS
+quickcraft.source.wireless=%s (бездротово)
 
 quickcraft.ingredients.title=Склад (%s)
 quickcraft.ingredients.pin=Закріпити

@@ -67,6 +67,7 @@ quickcraft.source.my_inventory=Mijn inventaris
 quickcraft.source.double_chest=Dubbele kist
 quickcraft.source.me_system=ME-systeem
 quickcraft.source.rs_system=RS-systeem
+quickcraft.source.wireless=%s (draadloos)
 
 quickcraft.ingredients.title=Ingrediënten (%s)
 quickcraft.ingredients.pin=Vast
