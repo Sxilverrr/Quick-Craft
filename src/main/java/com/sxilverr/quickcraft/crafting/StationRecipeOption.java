@@ -1,12 +1,11 @@
 package com.sxilverr.quickcraft.crafting;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.Ingredient;
 
 import java.util.List;
 
-public record StationRecipeOption(ResourceLocation id, ItemStack result, List<Ingredient> inputs, Station station)
+public record StationRecipeOption(Identifier id, ItemStack result, List<Input> inputs, Station station)
         implements RecipeOption {
 
     @Override

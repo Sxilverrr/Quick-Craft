@@ -2,11 +2,14 @@ package com.sxilverr.quickcraft.client;
 
 import com.sxilverr.quickcraft.config.QuickCraftConfig;
 import com.sxilverr.quickcraft.integration.QuickCraftIntegrations;
-import com.sxilverr.quickcraft.platform.Services;
+import com.sxilverr.quickcraft.mixin.AbstractContainerScreenAccessor;
+import com.sxilverr.quickcraft.network.QuickCraftNetwork;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
@@ -24,7 +27,7 @@ public final class QuickCraftClientEvents {
 
         if (BookmarkOverlay.isActive() && ++pollTimer >= 20) {
             pollTimer = 0;
-            Services.PLATFORM.requestAvailability(BookmarkOverlay.requestedKeys());
+            QuickCraftNetwork.requestAvailability(BookmarkOverlay.requestedKeys());
         }
 
         if (mc.screen != null) return;
@@ -60,21 +63,22 @@ public final class QuickCraftClientEvents {
                 mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight(), false, 0, 0);
     }
 
-    public static boolean onScreenKeyPressed(Screen screen, Slot hovered, int keyCode, int scanCode) {
+    public static boolean onScreenKeyPressed(Screen screen, KeyEvent event) {
         if (screen instanceof QuickCraftScreen) return false;
-        if (!QuickCraftClient.OPEN_KEY.matches(keyCode, scanCode)) return false;
+        if (!QuickCraftClient.OPEN_KEY.matches(event)) return false;
         if (TextInputGuard.isTyping(screen)) return false;
-        return tryOpenFromScreen(screen, hovered);
+        return tryOpenFromScreen(screen);
     }
 
-    public static boolean onScreenMousePressed(Screen screen, Slot hovered, int button) {
+    public static boolean onScreenMousePressed(Screen screen, MouseButtonEvent event) {
         if (screen instanceof QuickCraftScreen) return false;
-        if (!QuickCraftClient.OPEN_KEY.matchesMouse(button)) return false;
-        return tryOpenFromScreen(screen, hovered);
+        if (!QuickCraftClient.OPEN_KEY.matchesMouse(event)) return false;
+        return tryOpenFromScreen(screen);
     }
 
-    private static boolean tryOpenFromScreen(Screen screen, Slot hovered) {
-        ItemStack target = hoveredTarget(hovered);
+    private static boolean tryOpenFromScreen(Screen screen) {
+        ItemStack target = hoveredTarget(screen instanceof AbstractContainerScreen<?> container
+                ? ((AbstractContainerScreenAccessor) container).quickcraft$hoveredSlot() : null);
         if (target.isEmpty()) return false;
         Minecraft mc = Minecraft.getInstance();
         if (QuickCraftConfig.openOnlyWithRecipe() && mc.level != null

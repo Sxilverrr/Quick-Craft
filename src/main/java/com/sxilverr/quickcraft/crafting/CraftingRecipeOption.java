@@ -1,28 +1,29 @@
 package com.sxilverr.quickcraft.crafting;
 
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.ShapedRecipe;
 
 import java.util.List;
 
 public class CraftingRecipeOption implements RecipeOption {
-    private final ResourceLocation id;
-    private final CraftingRecipe recipe;
+    private final Identifier id;
     private final ItemStack result;
-    private final List<Ingredient> inputs;
+    private final List<Input> inputs;
+    private final int gridSize;
 
-    public CraftingRecipeOption(ResourceLocation id, CraftingRecipe recipe, RegistryAccess access) {
+    public CraftingRecipeOption(Identifier id, CraftingRecipe recipe, ItemStack result, List<Input> inputs) {
         this.id = id;
-        this.recipe = recipe;
-        this.result = recipe.getResultItem(access);
-        this.inputs = RecipeResolver.nonEmptyInputs(recipe);
+        this.result = result;
+        this.inputs = inputs;
+        this.gridSize = recipe instanceof ShapedRecipe shaped
+                ? Math.max(shaped.getWidth(), shaped.getHeight())
+                : (int) Math.ceil(Math.sqrt(inputs.size()));
     }
 
     @Override
-    public ResourceLocation id() {
+    public Identifier id() {
         return id;
     }
 
@@ -37,7 +38,7 @@ public class CraftingRecipeOption implements RecipeOption {
     }
 
     @Override
-    public List<Ingredient> inputs() {
+    public List<Input> inputs() {
         return inputs;
     }
 
@@ -48,11 +49,11 @@ public class CraftingRecipeOption implements RecipeOption {
 
     @Override
     public boolean fits(Stations stations) {
-        return recipe.canCraftInDimensions(stations.gridSize(), stations.gridSize());
+        return gridSize <= stations.gridSize();
     }
 
     @Override
     public boolean fitsInventory() {
-        return recipe.canCraftInDimensions(2, 2);
+        return gridSize <= 2;
     }
 }

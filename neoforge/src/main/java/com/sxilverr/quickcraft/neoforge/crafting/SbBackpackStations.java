@@ -6,7 +6,7 @@ import com.sxilverr.quickcraft.crafting.Stations;
 import com.sxilverr.quickcraft.neoforge.storage.SbBackpacks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
@@ -19,7 +19,7 @@ public final class SbBackpackStations {
     }
 
     public static void scan(Player player, StationSink sink) {
-        if (player.level().isClientSide) return;
+        if (player.level().isClientSide()) return;
         SbBackpacks.forEach(player, (backpack, wrapper, inventoryName, slot) -> scan(wrapper.getUpgradeHandler(), sink));
         scanNearbyBlocks(player, sink);
     }
@@ -42,9 +42,9 @@ public final class SbBackpackStations {
     }
 
     private static void scan(UpgradeHandler upgrades, StationSink sink) {
-        for (int u = 0; u < upgrades.getSlots(); u++) {
-            Item item = upgrades.getStackInSlot(u).getItem();
-            ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
+        for (int u = 0; u < upgrades.size(); u++) {
+            Item item = upgrades.getResource(u).getItem();
+            Identifier id = BuiltInRegistries.ITEM.getKey(item);
             if (id == null || !"sophisticatedbackpacks".equals(id.getNamespace())) continue;
             Station station = switch (id.getPath()) {
                 case "crafting_upgrade" -> Station.CRAFTING;

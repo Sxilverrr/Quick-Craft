@@ -15,18 +15,25 @@ architectury.common(stonecutter.tree.branches.mapNotNull {
     else it.project.prop("loom.platform")
 })
 
+repositories {
+    strictMaven("https://maven.blamejared.com", "BlameJared", "mezz.jei")
+    strictMaven("https://api.modrinth.com/maven", "Modrinth", "maven.modrinth")
+}
+
 dependencies {
     minecraft("com.mojang:minecraft:$minecraft")
     mappings(loom.officialMojangMappings())
     modImplementation("net.fabricmc:fabric-loader:${mod.dep("fabric_loader")}")
+    compileOnly("mezz.jei:jei-$minecraft-common-api:${mod.dep("jei")}")
+    modCompileOnly("maven.modrinth:just-enough-resources-jer:wtZJoBTD")
+    modCompileOnly("maven.modrinth:storagedrawers:R50iQgTX")
+    modCompileOnly("maven.modrinth:travelersbackpack:YQ2jBwbk")
 }
 
 java {
     withSourcesJar()
-    val java = if (stonecutter.eval(minecraft, ">=1.20.5"))
-        JavaVersion.VERSION_21 else JavaVersion.VERSION_17
-    targetCompatibility = java
-    sourceCompatibility = java
+    targetCompatibility = JavaVersion.VERSION_21
+    sourceCompatibility = JavaVersion.VERSION_21
 }
 
 tasks.build {

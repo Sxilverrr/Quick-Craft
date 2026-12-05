@@ -5,7 +5,7 @@ import com.sxilverr.quickcraft.platform.Services;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -26,12 +26,8 @@ public final class ProjectEIntegration {
     private ProjectEIntegration() {
     }
 
-    private static ResourceLocation id(String namespace, String path) {
-        //? if >=1.21 {
-        /*return ResourceLocation.fromNamespaceAndPath(namespace, path);
-        *///?} else {
-        return new ResourceLocation(namespace, path);
-        //?}
+    private static Identifier id(String namespace, String path) {
+        return Identifier.fromNamespaceAndPath(namespace, path);
     }
 
     public static boolean available() {
@@ -45,7 +41,7 @@ public final class ProjectEIntegration {
     public static ItemStack findTablet(Player player) {
         if (player == null) return ItemStack.EMPTY;
         List<Item> tablets = TABLET_IDS.stream()
-                .map(id -> BuiltInRegistries.ITEM.getOptional(ResourceLocation.tryParse(id)).orElse(null))
+                .map(id -> BuiltInRegistries.ITEM.getOptional(Identifier.tryParse(id)).orElse(null))
                 .filter(Objects::nonNull)
                 .toList();
         Predicate<ItemStack> isTablet = stack -> !stack.isEmpty()

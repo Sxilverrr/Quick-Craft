@@ -18,9 +18,9 @@ stonecutter {
     centralScript = "build.gradle.kts"
     kotlinController = true
     create(rootProject) {
-        versions("1.20.1", "1.21.1")
-        branch("forge") { versions("1.20.1") }
-        branch("neoforge") { versions("1.21.1") }
+        versions("1.21.11")
+        branch("neoforge") { versions("1.21.11") }
+        branch("fabric") { versions("1.21.11") }
     }
 }
 

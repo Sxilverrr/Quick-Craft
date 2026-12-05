@@ -1,5 +1,5 @@
 {
-  "key.categories.quickcraft": "Quick Craft",
+  "key.category.quickcraft.quickcraft": "Quick Craft",
   "key.quickcraft.open": "Quick Craft",
   "key.quickcraft.scroll_up": "Scroll Up Pinned List",
   "key.quickcraft.scroll_down": "Scroll Down Pinned List",
@@ -156,6 +156,7 @@
   "quickcraft.chat.leftover": "+%s leftover item",
   "quickcraft.chat.leftovers": "+%s leftover items",
 
+  "quickcraft.configuration.invalid": "Invalid value",
   "quickcraft.configuration.preferredItems": "Preferred Items",
   "quickcraft.configuration.preferredItems.tooltip": "Item ids to prefer when an ingredient or recipe has several options. Earlier entries win; empty uses the defaults.",
   "quickcraft.configuration.containerScanRange": "Container Scan Range",

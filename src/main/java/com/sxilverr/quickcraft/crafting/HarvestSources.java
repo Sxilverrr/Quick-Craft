@@ -69,10 +69,10 @@ public final class HarvestSources {
         List<Map.Entry<Item, List<Block>>> entries = sources.entrySet().stream().limit(MAX_ITEMS).toList();
         buf.writeVarInt(entries.size());
         for (Map.Entry<Item, List<Block>> entry : entries) {
-            buf.writeResourceLocation(BuiltInRegistries.ITEM.getKey(entry.getKey()));
+            buf.writeIdentifier(BuiltInRegistries.ITEM.getKey(entry.getKey()));
             List<Block> blocks = entry.getValue().stream().limit(MAX_BLOCKS).toList();
             buf.writeVarInt(blocks.size());
-            for (Block block : blocks) buf.writeResourceLocation(BuiltInRegistries.BLOCK.getKey(block));
+            for (Block block : blocks) buf.writeIdentifier(BuiltInRegistries.BLOCK.getKey(block));
         }
     }
 
@@ -80,11 +80,11 @@ public final class HarvestSources {
         int count = Math.min(MAX_ITEMS, buf.readVarInt());
         Map<Item, List<Block>> out = new HashMap<>();
         for (int i = 0; i < count; i++) {
-            Item item = BuiltInRegistries.ITEM.get(buf.readResourceLocation());
+            Item item = BuiltInRegistries.ITEM.getValue(buf.readIdentifier());
             int blockCount = Math.min(MAX_BLOCKS, buf.readVarInt());
             List<Block> blocks = new ArrayList<>();
             for (int b = 0; b < blockCount; b++) {
-                Block block = BuiltInRegistries.BLOCK.get(buf.readResourceLocation());
+                Block block = BuiltInRegistries.BLOCK.getValue(buf.readIdentifier());
                 if (block != Blocks.AIR) blocks.add(block);
             }
             if (item != Items.AIR && !blocks.isEmpty()) out.put(item, blocks);

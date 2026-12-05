@@ -2,7 +2,7 @@ package com.sxilverr.quickcraft.crafting;
 
 import com.sxilverr.quickcraft.platform.Services;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -169,7 +169,7 @@ public final class StationRules {
     }
 
     public static Item item(String id) {
-        ResourceLocation rl = ResourceLocation.tryParse(id);
+        Identifier rl = Identifier.tryParse(id);
         if (rl == null) return null;
         Item item = BuiltInRegistries.ITEM.getOptional(rl).orElse(null);
         return item == null || item == Items.AIR ? null : item;
@@ -189,7 +189,7 @@ public final class StationRules {
         for (Rule rule : RULES) {
             if (rule.kind() != Kind.BLOCK || !Services.PLATFORM.isModLoaded(rule.modId())) continue;
             for (String id : rule.ids()) {
-                ResourceLocation rl = ResourceLocation.tryParse(id);
+                Identifier rl = Identifier.tryParse(id);
                 if (rl == null) continue;
                 Block block = BuiltInRegistries.BLOCK.getOptional(rl).orElse(null);
                 if (block != null && block != Blocks.AIR) map.putIfAbsent(block, rule);
@@ -224,7 +224,7 @@ public final class StationRules {
         return map;
     }
 
-    public static boolean isSupportedRecipeType(ResourceLocation typeId) {
+    public static boolean isSupportedRecipeType(Identifier typeId) {
         if (typeId == null) return false;
         String key = typeId.toString();
         return VANILLA_RECIPE_TYPES.contains(key) || recipeTypes().containsKey(key);

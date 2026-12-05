@@ -4,7 +4,7 @@ import com.sxilverr.quickcraft.DepositBlacklist;
 import com.sxilverr.quickcraft.craft.CraftPlanner;
 import com.sxilverr.quickcraft.platform.Services;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
@@ -19,11 +19,7 @@ public final class QuickCraftConfig {
 
     private static final List<String> DEFAULT_DEPOSIT_BLACKLIST = List.of(
             "ae2:drive", "ae2:controller", "ae2:charger", "ae2:wireless_access_point",
-            //? if >=1.20.5 {
-            /*"refinedstorage:disk_drive", "toms_storage:inventory_connector",
-            *///?} else {
-            "refinedstorage:disk_drive", "toms_storage:ts.inventory_connector",
-            //?}
+            "refinedstorage:disk_drive", "toms_storage:inventory_connector",
             "projecte:condenser_mk1", "projecte:condenser_mk2",
             "projecte:relay_mk1", "projecte:relay_mk2", "projecte:relay_mk3",
             "projecte:collector_mk1", "projecte:collector_mk2", "projecte:collector_mk3",
@@ -122,7 +118,7 @@ public final class QuickCraftConfig {
         List<? extends String> ids = configured.isEmpty() ? DEFAULT_PREFERRED_IDS : configured;
         List<Item> out = new ArrayList<>();
         for (String id : ids) {
-            ResourceLocation rl = ResourceLocation.tryParse(id);
+            Identifier rl = Identifier.tryParse(id);
             if (rl == null) continue;
             Item item = BuiltInRegistries.ITEM.getOptional(rl).orElse(null);
             if (item != null && item != Items.AIR) out.add(item);
@@ -138,10 +134,10 @@ public final class QuickCraftConfig {
         return DepositBlacklist.parse(depositBlacklist.get());
     }
 
-    public static Set<ResourceLocation> extraSources() {
-        Set<ResourceLocation> out = new HashSet<>();
+    public static Set<Identifier> extraSources() {
+        Set<Identifier> out = new HashSet<>();
         for (String id : extraSources.get()) {
-            ResourceLocation rl = ResourceLocation.tryParse(id);
+            Identifier rl = Identifier.tryParse(id);
             if (rl != null) out.add(rl);
         }
         return out;
@@ -155,8 +151,8 @@ public final class QuickCraftConfig {
         return craftSoundEnabled.get();
     }
 
-    public static ResourceLocation craftSound() {
-        return ResourceLocation.tryParse(craftSound.get());
+    public static Identifier craftSound() {
+        return Identifier.tryParse(craftSound.get());
     }
 
     public static int maxTreeDepth() {
@@ -248,12 +244,12 @@ public final class QuickCraftConfig {
 
     private static boolean validateItemId(final Object obj) {
         if (!(obj instanceof String s)) return false;
-        ResourceLocation rl = ResourceLocation.tryParse(s);
+        Identifier rl = Identifier.tryParse(s);
         return rl != null && BuiltInRegistries.ITEM.containsKey(rl);
     }
 
     private static boolean validateResourceId(final Object obj) {
-        return obj instanceof String s && ResourceLocation.tryParse(s) != null;
+        return obj instanceof String s && Identifier.tryParse(s) != null;
     }
 
     private static boolean validateBlacklistEntry(final Object obj) {
@@ -263,12 +259,12 @@ public final class QuickCraftConfig {
         if (entry.startsWith("@") || entry.startsWith("#")) {
             String tag = entry.substring(1).trim();
             if (tag.isEmpty()) return false;
-            return tag.contains(":") ? ResourceLocation.tryParse(tag) != null : isValidResourcePart(tag, true);
+            return tag.contains(":") ? Identifier.tryParse(tag) != null : isValidResourcePart(tag, true);
         }
         if (entry.contains(":")) {
             String[] parts = entry.split(":", 2);
             if (parts[1].isEmpty() || parts[1].equals("*")) return isValidResourcePart(parts[0], false);
-            return ResourceLocation.tryParse(entry) != null;
+            return Identifier.tryParse(entry) != null;
         }
         return isValidResourcePart(entry, false);
     }

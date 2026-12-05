@@ -1,26 +1,34 @@
 package com.sxilverr.quickcraft.neoforge;
 
-import com.sxilverr.quickcraft.config.QuickCraftConfig;
-import com.sxilverr.quickcraft.craft.EmcSource;
-import com.sxilverr.quickcraft.crafting.MachineRecipeOption;
-import com.sxilverr.quickcraft.crafting.ItemKey;
-import com.sxilverr.quickcraft.integration.jer.MobItemSource;
-import com.sxilverr.quickcraft.neoforge.integration.jer.JerIntegration;
-import com.sxilverr.quickcraft.neoforge.integration.projecte.EmcSession;
-import com.sxilverr.quickcraft.integration.projecte.ProjectEIntegration;
-import com.sxilverr.quickcraft.network.QuickCraftNetwork;
+import com.sxilverr.quickcraft.neoforge.storage.HandlerItemSource;
+import com.sxilverr.quickcraft.neoforge.storage.SophisticatedBackpackSource;
 import com.sxilverr.quickcraft.platform.IPlatformHelper;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
+import com.sxilverr.quickcraft.storage.ItemSource;
+import com.sxilverr.quickcraft.storage.LabeledSource;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLPaths;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.transfer.RangedResourceHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.PlayerInventoryWrapper;
+import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
 
 import java.nio.file.Path;
-import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 
 public class NeoForgePlatformHelper implements IPlatformHelper {
 
@@ -36,33 +44,52 @@ public class NeoForgePlatformHelper implements IPlatformHelper {
 
     @Override
     public ItemStack getCraftingRemainder(ItemStack stack) {
-        return stack.getCraftingRemainingItem();
+        return stack.getCraftingRemainder();
     }
 
     @Override
-    public void sendCraftRequest(ItemStack target, int quantity, Map<ItemKey, ResourceLocation> overrides,
-                                 Map<String, Item> ingredientChoices, String destinationId, List<MachineRecipeOption> machines) {
-        QuickCraftNetwork.sendCraftRequest(target, quantity, overrides, ingredientChoices, destinationId, machines);
+    public void sendToServer(CustomPacketPayload payload) {
+        ClientPacketDistributor.sendToServer(payload);
     }
 
     @Override
-    public void requestDepositTargets() {
-        QuickCraftNetwork.requestDepositTargets();
+    public void sendToPlayer(ServerPlayer player, CustomPacketPayload payload) {
+        PacketDistributor.sendToPlayer(player, payload);
     }
 
     @Override
-    public void requestAvailability(Collection<ItemKey> keys) {
-        QuickCraftNetwork.requestAvailability(keys);
+    public ItemSource playerInventory(ServerPlayer player) {
+        return new HandlerItemSource(RangedResourceHandler.of(PlayerInventoryWrapper.of(player), 0, Inventory.INVENTORY_SIZE), ItemStack.EMPTY);
     }
 
     @Override
-    public EmcSource openEmc(Player player, int range) {
-        if (player == null || !QuickCraftConfig.useProjectEEmc() || !ProjectEIntegration.available()) return null;
-        return EmcSession.openClient(player, range);
+    public ItemSource blockStorage(Level level, BlockPos pos, ItemStack icon) {
+        ResourceHandler<ItemResource> handler = level.getCapability(Capabilities.Item.BLOCK, pos, null);
+        return handler == null ? null : new HandlerItemSource(handler, icon);
     }
 
     @Override
-    public List<MobItemSource> mobSources(Item item) {
-        return JerIntegration.sourcesFor(item);
+    public ItemSource containerStorage(Container container, ItemStack icon) {
+        return new HandlerItemSource(VanillaContainerWrapper.of(container), icon);
+    }
+
+    @Override
+    public ItemSource itemStorage(ServerPlayer player, int slot, ItemStack icon) {
+        ResourceHandler<ItemResource> handler = ItemAccess.forPlayerSlot(player, slot).getCapability(Capabilities.Item.ITEM);
+        return handler == null ? null : new HandlerItemSource(handler, icon);
+    }
+
+    @Override
+    public boolean addModBlockSource(BlockEntity be, BlockPos pos, List<LabeledSource> out) {
+        if (!isModLoaded("sophisticatedbackpacks")) return false;
+        Identifier id = BuiltInRegistries.BLOCK.getKey(be.getBlockState().getBlock());
+        if (!"sophisticatedbackpacks".equals(id.getNamespace()) || !id.getPath().endsWith("backpack")) return false;
+        SophisticatedBackpackSource.addBlock(be, pos, out);
+        return true;
+    }
+
+    @Override
+    public void addModSources(ServerPlayer player, List<LabeledSource> out) {
+        if (isModLoaded("sophisticatedbackpacks")) SophisticatedBackpackSource.addBackpacks(player, out);
     }
 }

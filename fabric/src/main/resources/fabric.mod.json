@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "${id}",
+  "version": "${version}",
+  "name": "${name}",
+  "description": "Effortless instant autocrafting. Microcrafting is a thing of the past!",
+  "authors": ["Sxilverr"],
+  "contact": {
+    "homepage": "https://www.curseforge.com/minecraft/mc-mods/quick-craft",
+    "issues": "https://github.com/Sxilverrr/Quick-Craft/issues"
+  },
+  "license": "MIT",
+  "icon": "logo.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.sxilverr.quickcraft.fabric.QuickCraftFabric"],
+    "client": ["com.sxilverr.quickcraft.fabric.client.QuickCraftFabricClient"],
+    "modmenu": ["com.sxilverr.quickcraft.fabric.client.ModMenuIntegration"],
+    "jei_mod_plugin": ["com.sxilverr.quickcraft.integration.jei.QuickCraftJeiPlugin"]
+  },
+  "mixins": ["quickcraft.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.18.4",
+    "fabric-api": "*",
+    "minecraft": "${minecraft}"
+  },
+  "suggests": {
+    "modmenu": "*",
+    "cloth-config": "*",
+    "jei": "*"
+  }
+}

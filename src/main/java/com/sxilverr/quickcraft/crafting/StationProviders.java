@@ -26,17 +26,6 @@ public final class StationProviders {
     public static ItemStack iconFor(String id) {
         Item item = StationRules.item(id);
         if (item == null) return ItemStack.EMPTY;
-        ItemStack stack = new ItemStack(item);
-        String blockIndex = switch (id) {
-            case "tacz:workbench_a" -> "tacz:ammo_workbench";
-            case "tacz:workbench_c" -> "tacz:attachment_workbench";
-            default -> null;
-        };
-        if (blockIndex != null) {
-            //? if <1.20.5 {
-            stack.getOrCreateTag().putString("BlockId", blockIndex);
-            //?}
-        }
-        return stack;
+        return new ItemStack(item);
     }
 }

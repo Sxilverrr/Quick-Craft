@@ -9,7 +9,7 @@ import com.sxilverr.quickcraft.crafting.ItemKey;
 import com.sxilverr.quickcraft.crafting.Stations;
 import com.sxilverr.quickcraft.crafting.TreeBuilder;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -69,7 +69,7 @@ public final class CraftPlanner {
         }
     }
 
-    public static Plan plan(TreeBuilder builder, ItemStack target, int quantity, Map<ItemKey, ResourceLocation> overrides,
+    public static Plan plan(TreeBuilder builder, ItemStack target, int quantity, Map<ItemKey, Identifier> overrides,
                             Map<String, Item> ingredientChoices, VirtualPool initial, Availability availability,
                             Stations stations, boolean collapseOwned, boolean hideLooping, EmcSource emc, BigInteger budget) {
         int qty = Math.max(1, quantity);

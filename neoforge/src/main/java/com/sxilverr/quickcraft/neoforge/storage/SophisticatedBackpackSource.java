@@ -1,5 +1,6 @@
 package com.sxilverr.quickcraft.neoforge.storage;
 
+import com.sxilverr.quickcraft.storage.ItemSourceFactory;
 import com.sxilverr.quickcraft.storage.LabeledSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;

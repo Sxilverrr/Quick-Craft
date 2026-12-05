@@ -1,5 +1,7 @@
 package com.sxilverr.quickcraft.client;
 
+import com.sxilverr.quickcraft.integration.jer.JerIntegration;
+import com.sxilverr.quickcraft.network.QuickCraftNetwork;
 import com.sxilverr.quickcraft.craft.EmcFormat;
 import com.sxilverr.quickcraft.platform.Services;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -26,9 +28,13 @@ import com.sxilverr.quickcraft.crafting.Stations;
 import com.sxilverr.quickcraft.crafting.TreeBuilder;
 import com.sxilverr.quickcraft.storage.LabeledSource;
 import net.minecraft.ChatFormatting;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
@@ -39,7 +45,7 @@ import net.minecraft.client.resources.language.I18n;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
@@ -78,7 +84,6 @@ public class QuickCraftScreen extends Screen {
     private static final double MAX_ZOOM = 2.5;
     private static final int PANEL_W = 174;
     private static final int PANEL_ROW_H = 20;
-    private static final int Z_OVERLAY = 300;
     private static final long TREE_DEPTH_DELAY = 55;
     private static final long TREE_NODE_SLIDE = 210;
     private static final long SUMMARY_SLIDE = 150;
@@ -113,13 +118,8 @@ public class QuickCraftScreen extends Screen {
     private static final int COPY_DROP_Y = 40;
     private static final int EYE_W = 14;
     private static final int EYE_H = 12;
-    //? if >=1.21 {
-    /*private static final ResourceLocation VIEW_TREE = ResourceLocation.fromNamespaceAndPath("quickcraft", "textures/gui/view_tree.png");
-    private static final ResourceLocation HIDE_TREE = ResourceLocation.fromNamespaceAndPath("quickcraft", "textures/gui/hide_tree.png");
-    *///?} else {
-    private static final ResourceLocation VIEW_TREE = new ResourceLocation("quickcraft", "textures/gui/view_tree.png");
-    private static final ResourceLocation HIDE_TREE = new ResourceLocation("quickcraft", "textures/gui/hide_tree.png");
-    //?}
+    private static final Identifier VIEW_TREE = Identifier.fromNamespaceAndPath("quickcraft", "textures/gui/view_tree.png");
+    private static final Identifier HIDE_TREE = Identifier.fromNamespaceAndPath("quickcraft", "textures/gui/hide_tree.png");
     private static final String[] COPY_OPTIONS = {"quickcraft.copy.full", "quickcraft.copy.missing", "quickcraft.copy.shortages"};
     private static final String[] CONTROL_LINES = {
             "quickcraft.controls.pan",
@@ -137,7 +137,7 @@ public class QuickCraftScreen extends Screen {
     private int quantity;
     private final Map<ItemKey, Integer> mobSelection = new HashMap<>();
     private final Map<ItemKey, Integer> harvestSelection = new HashMap<>();
-    private final Map<ItemKey, ResourceLocation> overrides = new HashMap<>();
+    private final Map<ItemKey, Identifier> overrides = new HashMap<>();
     private final Map<String, Item> ingredientChoices = new HashMap<>();
     private final Map<ItemKey, Integer> haveCounts = new HashMap<>();
     private final Map<ItemKey, ItemStack> sourceIcons = new HashMap<>();
@@ -238,7 +238,7 @@ public class QuickCraftScreen extends Screen {
         CraftHistory.record(target, recorded);
         Set<MachineRecipeOption> machines = new LinkedHashSet<>();
         collectMachines(root, machines);
-        Services.PLATFORM.sendCraftRequest(target, requested, overrides, ingredientChoices, ClientDepositTargets.selectedId(), List.copyOf(machines));
+        QuickCraftNetwork.sendCraftRequest(target, requested, overrides, ingredientChoices, ClientDepositTargets.selectedId(), List.copyOf(machines));
         this.minecraft.setScreen(null);
     }
 
@@ -271,7 +271,7 @@ public class QuickCraftScreen extends Screen {
         RecipeResolver resolver = ClientRecipeCache.get(level);
         builder = new TreeBuilder(resolver, QuickCraftConfig.preferredItems(),
                 QuickCraftConfig.maxTreeDepth(), QuickCraftConfig.maxTreeNodes());
-        builder.setMachines(stack -> ItemOrigins.recipes(level.getRecipeManager(), level.registryAccess(), stack));
+        builder.setMachines(stack -> ItemOrigins.recipes(ClientRecipeCache.recipes(), level, stack));
 
         overrides.clear();
         overrides.putAll(RecipePreferences.recipeOverrides());
@@ -312,12 +312,12 @@ public class QuickCraftScreen extends Screen {
 
         computeHaveCounts();
         baseQuantity = quantity;
-        applyShiftState(hasShiftDown());
+        applyShiftState(Minecraft.getInstance().hasShiftDown());
         autoFit();
         animate = QuickCraftConfig.animationsEnabled();
         treeAnimStart = Util.getMillis();
         peekStarts.clear();
-        Services.PLATFORM.requestDepositTargets();
+        QuickCraftNetwork.requestDepositTargets();
     }
 
     private CraftPlanner.Plan planFor(int qty, Stations stations, boolean collapse, boolean hideLoop,
@@ -414,14 +414,14 @@ public class QuickCraftScreen extends Screen {
         CraftPlanner.Plan plan = planFor(CraftPlanner.MAX_QUANTITY, stations, collapse, hideLoop, null, false);
         Player player = Minecraft.getInstance().player;
         if (player == null || !LabeledSource.SELF_ID.equals(ClientDepositTargets.selectedId())) return plan.craftable();
-        return CraftPlanner.fitInventory(plan, player.getInventory().items,
+        return CraftPlanner.fitInventory(plan, player.getInventory().getNonEquipmentItems(),
                 n -> planFor(n, stations, collapse, hideLoop, null, false)).craftable();
     }
 
     @Override
     public void tick() {
         super.tick();
-        boolean shift = hasShiftDown();
+        boolean shift = Minecraft.getInstance().hasShiftDown();
         if (shift != shiftActive) applyShiftState(shift);
         pollEmc();
     }
@@ -447,7 +447,8 @@ public class QuickCraftScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(KeyEvent event) {
+        int keyCode = event.key();
         if (depositMenuOpen && keyCode == GLFW.GLFW_KEY_ESCAPE) {
             depositMenuOpen = false;
             return true;
@@ -491,26 +492,27 @@ public class QuickCraftScreen extends Screen {
             }
         }
         if (!typing && hoveredView != null && QuickCraftIntegrations.canShowRecipes()) {
-            if (QuickCraftClient.SHOW_RECIPE_KEY.matches(keyCode, scanCode)) {
+            if (QuickCraftClient.SHOW_RECIPE_KEY.matches(event)) {
                 QuickCraftIntegrations.showRecipe(hoveredView.node.output);
                 return true;
             }
-            if (QuickCraftClient.SHOW_USES_KEY.matches(keyCode, scanCode)) {
+            if (QuickCraftClient.SHOW_USES_KEY.matches(event)) {
                 QuickCraftIntegrations.showUses(hoveredView.node.output);
                 return true;
             }
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
-    public boolean charTyped(char codePoint, int modifiers) {
+    public boolean charTyped(CharacterEvent event) {
+        int codePoint = event.codepoint();
         if (depositMenuOpen && codePoint >= ' ' && codePoint != 167) {
-            depositSearch += codePoint;
+            depositSearch += event.codepointAsString();
             depositScroll = 0;
             return true;
         }
-        return super.charTyped(codePoint, modifiers);
+        return super.charTyped(event);
     }
 
     private static int tagDirection(int keyCode) {
@@ -520,9 +522,9 @@ public class QuickCraftScreen extends Screen {
     }
 
     @Override
-    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
-        if (isShiftKey(keyCode) && shiftActive) applyShiftState(false);
-        return super.keyReleased(keyCode, scanCode, modifiers);
+    public boolean keyReleased(KeyEvent event) {
+        if (isShiftKey(event.key()) && shiftActive) applyShiftState(false);
+        return super.keyReleased(event);
     }
 
     private static boolean isShiftKey(int keyCode) {
@@ -572,7 +574,7 @@ public class QuickCraftScreen extends Screen {
         detectedStations = stations;
         boolean collapse = QuickCraftConfig.collapseOwnedItems();
         boolean hideLoop = QuickCraftConfig.hideLoopingRecipes();
-        emcSource = Services.PLATFORM.openEmc(mc.player, QuickCraftConfig.containerScanRange());
+        emcSource = null;
         int qty = quantity;
         if (maxMode) {
             qty = Math.max(1, maxCount(stations, collapse, hideLoop));
@@ -599,7 +601,7 @@ public class QuickCraftScreen extends Screen {
         attachPeeks(root, stations, collapse, hideLoop, requestKeys, new HashSet<>());
         layout = new TreeLayout(root, this::nodeWidth);
         if (!applyingAvailability) {
-            Services.PLATFORM.requestAvailability(requestKeys);
+            QuickCraftNetwork.requestAvailability(requestKeys);
         }
     }
 
@@ -607,7 +609,7 @@ public class QuickCraftScreen extends Screen {
         List<CraftNode> original = new ArrayList<>(node.children);
         for (CraftNode child : original) attachMobSources(child);
         if (node.isDisplayOnly()) return;
-        List<MobItemSource> sources = Services.PLATFORM.mobSources(node.output.getItem());
+        List<MobItemSource> sources = JerIntegration.sourcesFor(node.output.getItem());
         if (sources.isEmpty()) return;
         if (sources.size() > MAX_MOB_SOURCES) sources = new ArrayList<>(sources.subList(0, MAX_MOB_SOURCES));
         CraftNode mobNode = new CraftNode(node.output.copy(), 0, List.of(), node.depth + 1);
@@ -805,19 +807,13 @@ public class QuickCraftScreen extends Screen {
         panY = (availTop + availBottom) / 2.0 - (minY + maxY) / 2.0 * zoom;
     }
 
-    //? if >=1.20.5 {
-    /*@Override
+    @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
     }
 
-    *///?}
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        //? if >=1.20.5 {
-        /*super.renderBackground(g, mouseX, mouseY, partialTick);
-        *///?} else {
-        renderBackground(g);
-        //?}
+        super.renderBackground(g, mouseX, mouseY, partialTick);
 
         updateControlsHover(mouseX, mouseY);
         boolean overChrome = overDepositBox(mouseX, mouseY) || (depositMenuOpen && overDepositMenu(mouseX, mouseY))
@@ -826,9 +822,9 @@ public class QuickCraftScreen extends Screen {
         eyeHovered = hoveredView != null && hasEye(hoveredView.node) && overEye(hoveredView, mouseX, mouseY);
         boolean bulge = QuickCraftConfig.hoverBulge() && hoveredView != null;
 
-        g.pose().pushPose();
-        g.pose().translate(panX, panY, 0);
-        g.pose().scale((float) zoom, (float) zoom, 1.0F);
+        g.pose().pushMatrix();
+        g.pose().translate((float) panX, (float) panY);
+        g.pose().scale((float) zoom, (float) zoom);
         if (animate && root != null) {
             drawTreeAnimated(g);
         } else {
@@ -842,10 +838,9 @@ public class QuickCraftScreen extends Screen {
                 else drawNode(g, view);
             }
         }
-        g.pose().popPose();
+        g.pose().popMatrix();
 
-        g.pose().pushPose();
-        g.pose().translate(0, 0, Z_OVERLAY);
+        g.nextStratum();
 
         g.fill(0, 0, this.width, 24, COLOR_BAR);
         g.fill(0, this.height - 56, this.width, this.height, COLOR_BAR);
@@ -854,8 +849,8 @@ public class QuickCraftScreen extends Screen {
         int qtyWidth = this.font.width(qtyLabel);
         String title = this.font.plainSubstrByWidth(I18n.get("quickcraft.screen.title", target.getHoverName().getString()),
                 this.width - 212 - qtyWidth);
-        g.drawString(this.font, title, DEP_X + DEP_W + 6, 8, 0xFFFFFF, false);
-        g.drawString(this.font, qtyLabel, this.width - 166 - qtyWidth, 8, 0xFFFFFF, false);
+        g.drawString(this.font, title, DEP_X + DEP_W + 6, 8, 0xFFFFFFFF, false);
+        g.drawString(this.font, qtyLabel, this.width - 166 - qtyWidth, 8, 0xFFFFFFFF, false);
         renderDepositControl(g, mouseX, mouseY);
         drawTab(g, CT_X, I18n.get("quickcraft.screen.controls"), overControlsArea(mouseX, mouseY));
         drawTab(g, HIST_X, I18n.get("quickcraft.screen.history"), historyOpen || overTab(mouseX, mouseY, HIST_X));
@@ -899,7 +894,7 @@ public class QuickCraftScreen extends Screen {
             renderStationDropdown(g, stationNameX);
         } else if (hoveredView != null && eyeHovered) {
             boolean open = peekOpen.contains(ItemKey.of(hoveredView.node.output));
-            g.renderTooltip(this.font, Component.translatable(open ? "quickcraft.screen.hide_tree" : "quickcraft.screen.show_tree"), mouseX, mouseY);
+            g.setTooltipForNextFrame(this.font, Component.translatable(open ? "quickcraft.screen.hide_tree" : "quickcraft.screen.show_tree"), mouseX, mouseY);
         } else if (hoveredView != null) {
             drawTooltip(g, hoveredView, mouseX, mouseY);
         } else if (!depositMenuOpen && overDepositBox(mouseX, mouseY)) {
@@ -907,12 +902,10 @@ public class QuickCraftScreen extends Screen {
         } else if (depositMenuOpen && overDepositMenu(mouseX, mouseY)) {
             drawDepositRowTooltip(g, mouseX, mouseY);
         } else if (overCraftMax(mouseX, mouseY)) {
-            g.renderTooltip(this.font, Component.translatable("quickcraft.screen.can_craft", maxCraftable()), mouseX, mouseY);
+            g.setTooltipForNextFrame(this.font, Component.translatable("quickcraft.screen.can_craft", maxCraftable()), mouseX, mouseY);
         } else if (!copyMenuOpen && overCopyButton(mouseX, mouseY)) {
-            g.renderTooltip(this.font, Component.translatable("quickcraft.screen.copy_tooltip"), mouseX, mouseY);
+            g.setTooltipForNextFrame(this.font, Component.translatable("quickcraft.screen.copy_tooltip"), mouseX, mouseY);
         }
-
-        g.pose().popPose();
     }
 
     private void renderStationDropdown(GuiGraphics g, int anchorX) {
@@ -930,7 +923,7 @@ public class QuickCraftScreen extends Screen {
         int h = HEADER_H + visible * ROW_H + 4;
         g.fill(x, top, x + w, top + h, 0xF0080808);
         g.fill(x, top, x + w, top + HEADER_H, 0xF0202020);
-        g.drawString(this.font, header, x + 5, top + 3, 0xFFFFFF, false);
+        g.drawString(this.font, header, x + 5, top + 3, 0xFFFFFFFF, false);
         int listTop = top + HEADER_H + 2;
         for (int r = 0; r < visible; r++) {
             int idx = r + scroll;
@@ -940,11 +933,11 @@ public class QuickCraftScreen extends Screen {
             if (idx == selected) g.fill(x + 2, ry - 1, x + w - 2, ry + ROW_H - 3, 0x50FFFFFF);
             g.renderItem(icon, x + 5, ry);
             g.drawString(this.font, trim(icon.getHoverName().getString(), 24), x + 26, ry + 4,
-                    idx == selected ? 0xFFFF55 : 0xFFFFFF, false);
+                    idx == selected ? 0xFFFFFF55 : 0xFFFFFFFF, false);
         }
         if (total > maxVisible) {
-            if (scroll > 0) g.drawString(this.font, "▲", x + w - 11, listTop, 0xFFFFFF, false);
-            if (scroll + maxVisible < total) g.drawString(this.font, "▼", x + w - 11, top + h - 10, 0xFFFFFF, false);
+            if (scroll > 0) g.drawString(this.font, "▲", x + w - 11, listTop, 0xFFFFFFFF, false);
+            if (scroll + maxVisible < total) g.drawString(this.font, "▼", x + w - 11, top + h - 10, 0xFFFFFFFF, false);
         }
     }
 
@@ -981,7 +974,7 @@ public class QuickCraftScreen extends Screen {
         int h = HEADER_H + DEP_SEARCH_H + Math.max(1, visible) * ROW_H + 6;
         g.fill(x, top, x + MENU_W, top + h, 0xF0080808);
         g.fill(x, top, x + MENU_W, top + HEADER_H, 0xF0202020);
-        g.drawString(this.font, I18n.get("quickcraft.deposit.header"), x + 5, top + 3, 0xFFFFFF, false);
+        g.drawString(this.font, I18n.get("quickcraft.deposit.header"), x + 5, top + 3, 0xFFFFFFFF, false);
 
         g.fill(x + 4, searchTop + 1, x + MENU_W - 4, searchTop + DEP_SEARCH_H - 1, 0xFF101010);
         g.renderOutline(x + 4, searchTop + 1, MENU_W - 8, DEP_SEARCH_H - 2, 0xFF555555);
@@ -1001,14 +994,14 @@ public class QuickCraftScreen extends Screen {
             else if (rowHover) g.fill(x + 2, ry - 1, x + MENU_W - 2, ry + ROW_H - 3, 0x40FFFFFF);
             ItemStack rowIcon = depositIcon(target);
             if (!rowIcon.isEmpty()) g.renderItem(rowIcon, x + 4, ry);
-            g.drawString(this.font, trim(target.label().getString(), 30), x + 25, ry + 4, isSelected ? 0x55FF55 : 0xFFFFFF, false);
+            g.drawString(this.font, trim(target.label().getString(), 30), x + 25, ry + 4, isSelected ? 0xFF55FF55 : 0xFFFFFFFF, false);
         }
         if (total == 0) {
             g.drawString(this.font, I18n.get("quickcraft.deposit.no_matches"), x + 8, listTop + 4, 0xFF888888, false);
         }
         if (total > MAX_VISIBLE) {
-            if (depositScroll > 0) g.drawString(this.font, "▲", x + MENU_W - 11, listTop, 0xFFFFFF, false);
-            if (depositScroll + MAX_VISIBLE < total) g.drawString(this.font, "▼", x + MENU_W - 11, top + h - 10, 0xFFFFFF, false);
+            if (depositScroll > 0) g.drawString(this.font, "▲", x + MENU_W - 11, listTop, 0xFFFFFFFF, false);
+            if (depositScroll + MAX_VISIBLE < total) g.drawString(this.font, "▼", x + MENU_W - 11, top + h - 10, 0xFFFFFFFF, false);
         }
     }
 
@@ -1027,7 +1020,7 @@ public class QuickCraftScreen extends Screen {
             lines.add(Component.translatable("quickcraft.deposit.free_slots", target.freeSlots(), target.totalSlots())
                     .withStyle(ChatFormatting.GRAY));
         }
-        g.renderComponentTooltip(this.font, lines, mouseX, mouseY);
+        g.setComponentTooltipForNextFrame(this.font, lines, mouseX, mouseY);
     }
 
     private void drawDepositTooltip(GuiGraphics g, int mouseX, int mouseY) {
@@ -1036,7 +1029,7 @@ public class QuickCraftScreen extends Screen {
         lines.add(Component.translatable("quickcraft.deposit.title").withStyle(ChatFormatting.WHITE));
         lines.add(Component.translatable("quickcraft.deposit.into", selected.label()).withStyle(ChatFormatting.GREEN));
         lines.add(Component.translatable("quickcraft.deposit.hint").withStyle(ChatFormatting.AQUA));
-        g.renderComponentTooltip(this.font, lines, mouseX, mouseY);
+        g.setComponentTooltipForNextFrame(this.font, lines, mouseX, mouseY);
     }
 
     private ItemStack depositIcon(ClientDepositTargets.Target target) {
@@ -1060,7 +1053,7 @@ public class QuickCraftScreen extends Screen {
             depositScroll = 0;
             depositSearch = "";
             this.setFocused(null);
-            Services.PLATFORM.requestDepositTargets();
+            QuickCraftNetwork.requestDepositTargets();
         }
     }
 
@@ -1090,7 +1083,7 @@ public class QuickCraftScreen extends Screen {
         int y = this.height - 52;
         g.fill(x, y, x + TAB_W, y + TAB_H, hover ? 0xFF3A3A3A : 0xF0202020);
         g.renderOutline(x, y, TAB_W, TAB_H, hover ? 0xFFAAAAAA : 0xFF555555);
-        g.drawString(this.font, label, x + (TAB_W - this.font.width(label)) / 2, y + 6, hover ? 0xFFFFFF : 0xFFCFCFCF, false);
+        g.drawString(this.font, label, x + (TAB_W - this.font.width(label)) / 2, y + 6, hover ? 0xFFFFFFFF : 0xFFCFCFCF, false);
     }
 
     private boolean overControlsPanelRect(double mouseX, double mouseY) {
@@ -1177,7 +1170,7 @@ public class QuickCraftScreen extends Screen {
         int top = historyPanelTop();
         g.fill(x, top, x + MENU_W, bottom, 0xF0080808);
         g.fill(x, top, x + MENU_W, top + HEADER_H, 0xF0202020);
-        g.drawString(this.font, I18n.get("quickcraft.history.title"), x + 5, top + 3, 0xFFFFFF, false);
+        g.drawString(this.font, I18n.get("quickcraft.history.title"), x + 5, top + 3, 0xFFFFFFFF, false);
         int listTop = top + HEADER_H + 3;
         if (total == 0) {
             g.drawString(this.font, I18n.get("quickcraft.history.empty"), x + 8, listTop + 4, 0xFF888888, false);
@@ -1192,11 +1185,11 @@ public class QuickCraftScreen extends Screen {
             boolean rowHover = in(mouseX, mouseY, x + 2, ry - 1, MENU_W - 4, ROW_H - 2);
             if (rowHover) g.fill(x + 2, ry - 1, x + MENU_W - 2, ry + ROW_H - 3, 0x40FFFFFF);
             g.renderItem(stack, x + 4, ry - 1);
-            g.drawString(this.font, trim(stack.getHoverName().getString(), 24) + " x" + entry.count(), x + 24, ry + 3, 0xFFFFFF, false);
+            g.drawString(this.font, trim(stack.getHoverName().getString(), 24) + " x" + entry.count(), x + 24, ry + 3, 0xFFFFFFFF, false);
         }
         if (total > MAX_VISIBLE) {
-            if (historyScroll > 0) g.drawString(this.font, "▲", x + MENU_W - 11, listTop, 0xFFFFFF, false);
-            if (historyScroll + MAX_VISIBLE < total) g.drawString(this.font, "▼", x + MENU_W - 11, bottom - 10, 0xFFFFFF, false);
+            if (historyScroll > 0) g.drawString(this.font, "▲", x + MENU_W - 11, listTop, 0xFFFFFFFF, false);
+            if (historyScroll + MAX_VISIBLE < total) g.drawString(this.font, "▼", x + MENU_W - 11, bottom - 10, 0xFFFFFFFF, false);
         }
     }
 
@@ -1210,12 +1203,12 @@ public class QuickCraftScreen extends Screen {
     private void drawNodeScaled(GuiGraphics g, NodeView view, float scale) {
         float cx = view.x + view.width / 2.0F;
         float cy = view.y + NodeView.HEIGHT / 2.0F;
-        g.pose().pushPose();
-        g.pose().translate(cx, cy, 0);
-        g.pose().scale(scale, scale, 1.0F);
-        g.pose().translate(-cx, -cy, 0);
+        g.pose().pushMatrix();
+        g.pose().translate((float) cx, (float) cy);
+        g.pose().scale(scale, scale);
+        g.pose().translate((float) (-cx), (float) (-cy));
         drawNode(g, view);
-        g.pose().popPose();
+        g.pose().popMatrix();
     }
 
     private void drawTreeAnimated(GuiGraphics g) {
@@ -1239,12 +1232,12 @@ public class QuickCraftScreen extends Screen {
             double[] a = animData.get(view.node);
             if (a == null || a[2] <= 0.001) continue;
             double s = bulge && view == hoveredView ? a[2] * HOVER_BULGE : a[2];
-            g.pose().pushPose();
-            g.pose().translate(a[0], a[1], 0);
-            g.pose().scale((float) s, (float) s, 1.0F);
-            g.pose().translate(-(view.x + view.width / 2.0), -(view.y + NodeView.HEIGHT / 2.0), 0);
+            g.pose().pushMatrix();
+            g.pose().translate((float) a[0], (float) a[1]);
+            g.pose().scale((float) s, (float) s);
+            g.pose().translate((float) (-(view.x + view.width / 2.0)), (float) (-(view.y + NodeView.HEIGHT / 2.0)));
             drawNode(g, view);
-            g.pose().popPose();
+            g.pose().popMatrix();
         }
     }
 
@@ -1292,7 +1285,7 @@ public class QuickCraftScreen extends Screen {
         int bottom = this.height - 58;
         g.fill(px, top, px + PANEL_W, bottom, 0xF0080808);
         g.fill(px, top, px + PANEL_W, top + 15, 0xF0202020);
-        g.drawString(this.font, I18n.get("quickcraft.ingredients.title", summaryItems.size()), px + 6, top + 4, 0xFFFFFF, false);
+        g.drawString(this.font, I18n.get("quickcraft.ingredients.title", summaryItems.size()), px + 6, top + 4, 0xFFFFFFFF, false);
 
         int pinX = pinX(px);
         int pinW = pinWidth();
@@ -1345,7 +1338,7 @@ public class QuickCraftScreen extends Screen {
                 boolean hov = in(mouseX, mouseY, dx, ry, dw, COPY_ROW_H);
                 if (sel) g.fill(dx + 1, ry, dx + dw - 1, ry + COPY_ROW_H, 0x5000FF00);
                 else if (hov) g.fill(dx + 1, ry, dx + dw - 1, ry + COPY_ROW_H, 0x40FFFFFF);
-                g.drawString(this.font, I18n.get(COPY_OPTIONS[r]), dx + 6, ry + 3, sel ? 0x55FF55 : 0xFFFFFF, false);
+                g.drawString(this.font, I18n.get(COPY_OPTIONS[r]), dx + 6, ry + 3, sel ? 0xFF55FF55 : 0xFFFFFFFF, false);
             }
         }
     }
@@ -1458,7 +1451,7 @@ public class QuickCraftScreen extends Screen {
         int rx = px + dx;
         g.renderItem(stack, rx + 4, ry + 1);
         g.renderItemDecorations(this.font, stack, rx + 4, ry + 1);
-        g.drawString(this.font, trim(stack.getHoverName().getString(), 15), rx + 24, ry, 0xFFFFFF, false);
+        g.drawString(this.font, trim(stack.getHoverName().getString(), 15), rx + 24, ry, 0xFFFFFFFF, false);
         boolean covered = have + fromEmc >= need || Boolean.TRUE.equals(summaryEmcAffordable.get(entry.getKey()));
         boolean viaEmc = have <= 0 && covered;
         int color = have >= need ? COLOR_HAVE : (covered ? COLOR_EMC : (have > 0 ? COLOR_CRAFT : COLOR_MISSING));
@@ -1624,7 +1617,7 @@ public class QuickCraftScreen extends Screen {
         if (node.selected() != null || node.isDisplayOnly()) return List.of();
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) return List.of();
-        return ItemOrigins.of(level.getRecipeManager(), level.registryAccess(), node.output);
+        return ItemOrigins.of(ClientRecipeCache.recipes(), level, node.output);
     }
 
     private void primeOrigins(CraftNode node) {
@@ -1696,28 +1689,26 @@ public class QuickCraftScreen extends Screen {
             nameWidth -= badgeWidth + 4;
         }
         String name = ellipsize(icon.getHoverName().getString(), nameWidth);
-        int nameColor = (state == NodeState.DISABLED || dimmed) ? 0xFF9A9A9A : 0xFFFFFF;
+        int nameColor = (state == NodeState.DISABLED || dimmed) ? 0xFF9A9A9A : 0xFFFFFFFF;
         g.drawString(this.font, name, sx + 26, sy + 5, nameColor, false);
 
         int subWidth = (hasStationIcon ? w - 42 : w - 30);
         String subText = this.font.plainSubstrByWidth(subLabel(view.node), subWidth);
-        g.drawString(this.font, subText, sx + 26, sy + 17, 0xB0B0B0, false);
+        g.drawString(this.font, subText, sx + 26, sy + 17, 0xFFB0B0B0, false);
 
         if (hasStationIcon) {
-            g.pose().pushPose();
-            g.pose().translate(sx + w - 14, sy + NodeView.HEIGHT - 14, 0);
-            g.pose().scale(0.72F, 0.72F, 1.0F);
+            g.pose().pushMatrix();
+            g.pose().translate((float) (sx + w - 14), (float) (sy + NodeView.HEIGHT - 14));
+            g.pose().scale(0.72F, 0.72F);
             g.renderItem(stationIcon, 0, 0);
-            g.pose().popPose();
+            g.pose().popMatrix();
         }
     }
 
     private void drawEye(GuiGraphics g, NodeView view, int x, int y) {
         if (eyeHovered && view == hoveredView) g.fill(x - 1, y - 1, x + EYE_W + 1, y + EYE_H + 1, 0x40FFFFFF);
         boolean open = peekOpen.contains(ItemKey.of(view.node.output));
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        g.blit(open ? HIDE_TREE : VIEW_TREE, x, y, 0, 0, EYE_W, EYE_H, EYE_W, EYE_H);
+        g.blit(RenderPipelines.GUI_TEXTURED, open ? HIDE_TREE : VIEW_TREE, x, y, 0, 0, EYE_W, EYE_H, EYE_W, EYE_H);
     }
 
     private void drawMobNode(GuiGraphics g, NodeView view) {
@@ -1750,9 +1741,9 @@ public class QuickCraftScreen extends Screen {
             textRight -= bw + 4;
         }
         String name = ellipsize(title, Math.max(0, textRight - textX));
-        g.drawString(this.font, name, textX, sy + 5, 0xFFFFFF, false);
+        g.drawString(this.font, name, textX, sy + 5, 0xFFFFFFFF, false);
         String sub = this.font.plainSubstrByWidth(label, Math.max(0, sx + w - 4 - textX));
-        g.drawString(this.font, sub, textX, sy + 17, 0xB0B0B0, false);
+        g.drawString(this.font, sub, textX, sy + 17, 0xFFB0B0B0, false);
     }
 
     private void drawEdge(GuiGraphics g, NodeView parent, NodeView child, double alpha) {
@@ -1898,7 +1889,7 @@ public class QuickCraftScreen extends Screen {
         if (!ItemKey.of(node.output).equals(ItemKey.of(target))) {
             lines.add(Component.translatable("quickcraft.tooltip.view_tree").withStyle(ChatFormatting.AQUA));
         }
-        g.renderComponentTooltip(this.font, lines, mouseX, mouseY);
+        g.setComponentTooltipForNextFrame(this.font, lines, mouseX, mouseY);
     }
 
     private String originLabel(CraftNode node) {
@@ -1924,7 +1915,7 @@ public class QuickCraftScreen extends Screen {
         if (node.harvest.size() > 1) {
             lines.add(Component.translatable("quickcraft.harvest.next", node.harvest.size()).withStyle(ChatFormatting.AQUA));
         }
-        g.renderComponentTooltip(this.font, lines, mouseX, mouseY);
+        g.setComponentTooltipForNextFrame(this.font, lines, mouseX, mouseY);
     }
 
     private void drawMobTooltip(GuiGraphics g, CraftNode node, int mouseX, int mouseY) {
@@ -1960,7 +1951,7 @@ public class QuickCraftScreen extends Screen {
         if (node.mobSources.size() > 1) {
             lines.add(Component.translatable("quickcraft.mob.next", node.mobSources.size()).withStyle(ChatFormatting.AQUA));
         }
-        g.renderComponentTooltip(this.font, lines, mouseX, mouseY);
+        g.setComponentTooltipForNextFrame(this.font, lines, mouseX, mouseY);
     }
 
     private enum NodeState { ROOT, DISABLED, HAVE, EMC, MISSING, CRAFT }
@@ -2030,7 +2021,10 @@ public class QuickCraftScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (button == 0 && overDepositBox(mouseX, mouseY)) {
             toggleDepositMenu();
             playClick();
@@ -2100,7 +2094,7 @@ public class QuickCraftScreen extends Screen {
             playClick();
             return true;
         }
-        if (super.mouseClicked(mouseX, mouseY, button)) return true;
+        if (super.mouseClicked(event, doubleClick)) return true;
         if (showSummary && overSummaryPanel(mouseX, mouseY)) return true;
         NodeView view = nodeAt(mouseX, mouseY);
         if (view != null) {
@@ -2119,7 +2113,7 @@ public class QuickCraftScreen extends Screen {
     }
 
     private void handleNodeClick(CraftNode node, int button) {
-        if (hasAltDown() && (button == 0 || button == 1) && QuickCraftIntegrations.canShowRecipes()) {
+        if (Minecraft.getInstance().hasAltDown() && (button == 0 || button == 1) && QuickCraftIntegrations.canShowRecipes()) {
             if (button == 0) QuickCraftIntegrations.showRecipe(node.output);
             else QuickCraftIntegrations.showUses(node.output);
             return;
@@ -2148,7 +2142,7 @@ public class QuickCraftScreen extends Screen {
             }
             return;
         }
-        if (hasControlDown()) {
+        if (Minecraft.getInstance().hasControlDown()) {
             boolean changed = overrides.remove(key) != null;
             RecipePreferences.clearRecipe(key);
             if (!node.tagSignature.isEmpty()) {
@@ -2164,7 +2158,7 @@ public class QuickCraftScreen extends Screen {
         if (button == 1) {
             if (node == root || !node.isCraftable()) return;
             boolean expanded = recipeShown(node);
-            ResourceLocation choice;
+            Identifier choice;
             if (expanded) {
                 choice = TreeBuilder.MANUAL;
             } else {
@@ -2178,7 +2172,7 @@ public class QuickCraftScreen extends Screen {
         }
         if (button == 0 && node.alternatives.size() > 1) {
             int next = (node.selectedRecipe + 1) % node.alternatives.size();
-            ResourceLocation chosen = node.alternatives.get(next).id();
+            Identifier chosen = node.alternatives.get(next).id();
             overrides.put(key, chosen);
             RecipePreferences.setRecipe(key, chosen);
             playClick();
@@ -2205,7 +2199,10 @@ public class QuickCraftScreen extends Screen {
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (bookmarkDragging && button == 0) {
             BookmarkOverlay.setOrigin(this.width, this.height, mouseX - bmGrabX, mouseY - bmGrabY);
             return true;
@@ -2215,24 +2212,20 @@ public class QuickCraftScreen extends Screen {
             panY += dragY;
             return true;
         }
-        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+        return super.mouseDragged(event, dragX, dragY);
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (button == 0) {
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (event.button() == 0) {
             panning = false;
             bookmarkDragging = false;
         }
-        return super.mouseReleased(mouseX, mouseY, button);
+        return super.mouseReleased(event);
     }
 
     @Override
-    //? if >=1.20.5 {
-    /*public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double delta) {
-    *///?} else {
-    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-    //?}
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double delta) {
         if (depositMenuOpen && overDepositMenu(mouseX, mouseY)) {
             depositScroll = Math.max(0, depositScroll - (int) Math.signum(delta));
             return true;

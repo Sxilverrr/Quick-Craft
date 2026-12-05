@@ -7,6 +7,7 @@ import com.sxilverr.quickcraft.crafting.HarvestSources;
 import com.sxilverr.quickcraft.crafting.ServerRecipeCache;
 import com.sxilverr.quickcraft.neoforge.client.NeoForgeClientEvents;
 import com.sxilverr.quickcraft.network.QuickCraftNetwork;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
@@ -33,10 +34,10 @@ public final class QuickCraftNeoForge {
         NeoForgeConfigBuilder client = new NeoForgeConfigBuilder();
         QuickCraftClientConfig.define(client);
         container.registerConfig(ModConfig.Type.CLIENT, client.build());
-        modBus.addListener(QuickCraftNetwork::register);
+        modBus.addListener(NeoForgeNetwork::register);
         NeoForge.EVENT_BUS.addListener(QuickCraftNeoForge::onServerStopped);
         NeoForge.EVENT_BUS.addListener(QuickCraftNeoForge::onDatapackSync);
-        if (FMLEnvironment.dist == Dist.CLIENT) {
+        if (FMLEnvironment.getDist() == Dist.CLIENT) {
             NeoForgeClientEvents.init(modBus, container);
         }
     }
@@ -46,10 +47,11 @@ public final class QuickCraftNeoForge {
     }
 
     private static void onDatapackSync(OnDatapackSyncEvent event) {
+        event.sendRecipes(BuiltInRegistries.RECIPE_TYPE);
         List<ServerPlayer> players = event.getPlayer() != null ? List.of(event.getPlayer()) : event.getPlayerList().getPlayers();
         if (players.isEmpty()) return;
         ServerPlayer first = players.get(0);
-        Map<Item, List<Block>> sources = HarvestSources.scan(first.serverLevel(), first.blockPosition());
+        Map<Item, List<Block>> sources = HarvestSources.scan(first.level(), first.blockPosition());
         for (ServerPlayer player : players) QuickCraftNetwork.sendHarvestSources(player, sources);
     }
 }

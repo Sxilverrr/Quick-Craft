@@ -11,7 +11,6 @@ import net.minecraft.client.gui.screens.inventory.AbstractCommandBlockEditScreen
 import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen;
 import net.minecraft.client.gui.screens.inventory.BookEditScreen;
 import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
-import net.minecraft.client.gui.screens.recipebook.RecipeUpdateListener;
 
 import java.lang.reflect.Field;
 import java.util.List;
@@ -59,14 +58,16 @@ public final class TextInputGuard {
     }
 
     private static boolean recipeBookTyping(Screen screen) {
-        if (RECIPE_BOOK_SEARCH == null || !(screen instanceof RecipeUpdateListener listener)) return false;
-        RecipeBookComponent book = listener.getRecipeBookComponent();
-        if (book == null || !book.isVisible()) return false;
-        try {
-            return RECIPE_BOOK_SEARCH.get(book) instanceof EditBox box && box.canConsumeInput();
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            return false;
+        if (RECIPE_BOOK_SEARCH == null) return false;
+        for (GuiEventListener child : screen.children()) {
+            if (!(child instanceof RecipeBookComponent<?> book) || !book.isVisible()) continue;
+            try {
+                return RECIPE_BOOK_SEARCH.get(book) instanceof EditBox box && box.canConsumeInput();
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                return false;
+            }
         }
+        return false;
     }
 
     private static Field findEditBoxField(Class<?> owner) {

@@ -6,7 +6,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.sxilverr.quickcraft.crafting.ItemKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import com.sxilverr.quickcraft.platform.Services;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -71,12 +71,12 @@ public final class RecipePreferences {
         return obj;
     }
 
-    public static Map<ItemKey, ResourceLocation> recipeOverrides() {
+    public static Map<ItemKey, Identifier> recipeOverrides() {
         ensureLoaded();
-        Map<ItemKey, ResourceLocation> out = new HashMap<>();
+        Map<ItemKey, Identifier> out = new HashMap<>();
         for (Map.Entry<String, String> entry : recipes.entrySet()) {
             ItemKey key = ItemKey.parse(entry.getKey());
-            ResourceLocation id = ResourceLocation.tryParse(entry.getValue());
+            Identifier id = Identifier.tryParse(entry.getValue());
             if (key != null && id != null) out.put(key, id);
         }
         return out;
@@ -86,14 +86,14 @@ public final class RecipePreferences {
         ensureLoaded();
         Map<String, Item> out = new HashMap<>();
         for (Map.Entry<String, String> entry : ingredients.entrySet()) {
-            ResourceLocation id = ResourceLocation.tryParse(entry.getValue());
+            Identifier id = Identifier.tryParse(entry.getValue());
             Item item = id == null ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
             if (item != null) out.put(entry.getKey(), item);
         }
         return out;
     }
 
-    public static void setRecipe(ItemKey key, ResourceLocation recipeId) {
+    public static void setRecipe(ItemKey key, Identifier recipeId) {
         ensureLoaded();
         if (key == null || recipeId == null) return;
         recipes.put(key.toKey(), recipeId.toString());
@@ -109,7 +109,7 @@ public final class RecipePreferences {
     public static void setIngredient(String signature, Item item) {
         ensureLoaded();
         if (signature == null || signature.isEmpty() || item == null) return;
-        ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
+        Identifier id = BuiltInRegistries.ITEM.getKey(item);
         if (id == null) return;
         ingredients.put(signature, id.toString());
         save();

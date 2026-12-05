@@ -3,7 +3,7 @@ package com.sxilverr.quickcraft.client;
 import com.sxilverr.quickcraft.config.QuickCraftClientConfig;
 import com.sxilverr.quickcraft.config.QuickCraftConfig;
 import com.sxilverr.quickcraft.crafting.ItemKey;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.language.I18n;
@@ -164,9 +164,9 @@ public final class BookmarkOverlay {
         double oy = originY(screenH);
         scroll = Mth.clamp(scroll, 0, maxScroll());
 
-        g.pose().pushPose();
-        g.pose().translate(ox, oy, 0);
-        g.pose().scale(SCALE, SCALE, 1.0F);
+        g.pose().pushMatrix();
+        g.pose().translate((float) ox, (float) oy);
+        g.pose().scale(SCALE, SCALE);
 
         int h = localHeight();
         g.fill(0, 0, LOCAL_W, h, COLOR_BG);
@@ -184,8 +184,7 @@ public final class BookmarkOverlay {
         boolean anim = QuickCraftConfig.pinnedListAnimation();
         long elapsed = Util.getMillis() - appearStart;
 
-        g.enableScissor((int) Math.floor(ox), (int) Math.floor(oy + bodyTop * SCALE),
-                (int) Math.ceil(ox + scaledW()), (int) Math.ceil(oy + h * SCALE));
+        g.enableScissor(0, bodyTop, LOCAL_W, h);
         int vis = visibleRows();
         for (int r = 0; r < vis; r++) {
             int idx = r + scroll;
@@ -214,7 +213,7 @@ public final class BookmarkOverlay {
             g.drawString(mc.font, "v", LOCAL_W - 8, h - 9, 0xFFFFFFFF, false);
         }
 
-        g.pose().popPose();
+        g.pose().popMatrix();
     }
 
     private static int maxScroll() {

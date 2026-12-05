@@ -1,6 +1,6 @@
 package com.sxilverr.quickcraft.crafting;
 
-import net.minecraft.core.RegistryAccess;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.crafting.RecipeManager;
 
 public final class ServerRecipeCache {
@@ -10,9 +10,10 @@ public final class ServerRecipeCache {
     private ServerRecipeCache() {
     }
 
-    public static RecipeResolver get(RecipeManager manager, RegistryAccess registryAccess) {
+    public static RecipeResolver get(ServerLevel level) {
+        RecipeManager manager = level.recipeAccess();
         if (resolver == null || boundManager != manager) {
-            resolver = new RecipeResolver(manager, registryAccess);
+            resolver = new RecipeResolver(manager.getRecipes(), level);
             boundManager = manager;
         }
         return resolver;

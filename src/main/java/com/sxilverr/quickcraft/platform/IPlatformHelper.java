@@ -1,18 +1,17 @@
 package com.sxilverr.quickcraft.platform;
 
-import com.sxilverr.quickcraft.craft.EmcSource;
-import com.sxilverr.quickcraft.crafting.MachineRecipeOption;
-import com.sxilverr.quickcraft.crafting.ItemKey;
-import com.sxilverr.quickcraft.integration.jer.MobItemSource;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
+import com.sxilverr.quickcraft.storage.ItemSource;
+import com.sxilverr.quickcraft.storage.LabeledSource;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.nio.file.Path;
-import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 
 public interface IPlatformHelper {
 
@@ -22,14 +21,22 @@ public interface IPlatformHelper {
 
     ItemStack getCraftingRemainder(ItemStack stack);
 
-    void sendCraftRequest(ItemStack target, int quantity, Map<ItemKey, ResourceLocation> overrides,
-                          Map<String, Item> ingredientChoices, String destinationId, List<MachineRecipeOption> machines);
+    void sendToServer(CustomPacketPayload payload);
 
-    void requestDepositTargets();
+    void sendToPlayer(ServerPlayer player, CustomPacketPayload payload);
 
-    void requestAvailability(Collection<ItemKey> keys);
+    ItemSource playerInventory(ServerPlayer player);
 
-    EmcSource openEmc(Player player, int range);
+    ItemSource blockStorage(Level level, BlockPos pos, ItemStack icon);
 
-    List<MobItemSource> mobSources(Item item);
+    ItemSource containerStorage(Container container, ItemStack icon);
+
+    ItemSource itemStorage(ServerPlayer player, int slot, ItemStack icon);
+
+    default boolean addModBlockSource(BlockEntity be, BlockPos pos, List<LabeledSource> out) {
+        return false;
+    }
+
+    default void addModSources(ServerPlayer player, List<LabeledSource> out) {
+    }
 }

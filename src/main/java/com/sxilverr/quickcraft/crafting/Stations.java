@@ -36,7 +36,7 @@ public record Stations(Map<Station, Item> sources) {
         for (Map.Entry<Station, Item> entry : sources.entrySet()) {
             buf.writeEnum(entry.getKey());
             Item item = entry.getValue() == null ? Items.AIR : entry.getValue();
-            buf.writeResourceLocation(BuiltInRegistries.ITEM.getKey(item));
+            buf.writeIdentifier(BuiltInRegistries.ITEM.getKey(item));
         }
     }
 
@@ -45,7 +45,7 @@ public record Stations(Map<Station, Item> sources) {
         Map<Station, Item> map = new EnumMap<>(Station.class);
         for (int i = 0; i < count; i++) {
             Station station = buf.readEnum(Station.class);
-            Item item = BuiltInRegistries.ITEM.getOptional(buf.readResourceLocation()).orElse(Items.AIR);
+            Item item = BuiltInRegistries.ITEM.getOptional(buf.readIdentifier()).orElse(Items.AIR);
             map.put(station, item == Items.AIR ? null : item);
         }
         return new Stations(map);

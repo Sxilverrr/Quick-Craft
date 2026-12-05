@@ -1,16 +1,14 @@
 package com.sxilverr.quickcraft.crafting;
 
-//? if >=1.20.5 {
-/*import com.mojang.serialization.Dynamic;
+import com.mojang.serialization.Dynamic;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
-*///?}
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.TagParser;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -26,43 +24,24 @@ public final class ItemKey {
     }
 
     public static ItemKey of(ItemStack stack) {
-        //? if >=1.20.5 {
-        /*DataComponentPatch patch = withoutDamage(stack, stack.getComponentsPatch());
+        DataComponentPatch patch = withoutDamage(stack, stack.getComponentsPatch());
         return new ItemKey(stack.getItem(), patch.isEmpty() ? null : patch);
-        *///?} else {
-        CompoundTag t = withoutDamage(stack, stack.getTag());
-        return new ItemKey(stack.getItem(), t);
-        //?}
     }
 
-    //? if >=1.20.5 {
-    /*private static DataComponentPatch withoutDamage(ItemStack stack, DataComponentPatch patch) {
+    private static DataComponentPatch withoutDamage(ItemStack stack, DataComponentPatch patch) {
         if (patch.isEmpty() || !stack.isDamageableItem()) return patch;
         return patch.forget(type -> type == DataComponents.DAMAGE);
     }
-    *///?} else {
-    private static CompoundTag withoutDamage(ItemStack stack, CompoundTag tag) {
-        if (tag == null || tag.isEmpty()) return null;
-        if (!tag.contains("Damage") || !stack.isDamageableItem()) return tag.copy();
-        CompoundTag copy = tag.copy();
-        copy.remove("Damage");
-        return copy.isEmpty() ? null : copy;
-    }
-    //?}
 
     public String toKey() {
-        ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
+        Identifier id = BuiltInRegistries.ITEM.getKey(item);
         String base = id == null ? "minecraft:air" : id.toString();
         return data == null ? base : base + encode();
     }
 
     private String encode() {
-        //? if >=1.20.5 {
-        /*return DataComponentPatch.CODEC.encodeStart(NbtOps.INSTANCE, (DataComponentPatch) data)
+        return DataComponentPatch.CODEC.encodeStart(NbtOps.INSTANCE, (DataComponentPatch) data)
                 .result().map(Tag::toString).orElse("");
-        *///?} else {
-        return data.toString();
-        //?}
     }
 
     public static ItemKey parse(String key) {
@@ -84,14 +63,10 @@ public final class ItemKey {
     }
 
     private static Object decode(String text) throws Exception {
-        CompoundTag tag = TagParser.parseTag(text);
-        //? if >=1.20.5 {
-        /*DataComponentPatch patch = DataComponentPatch.CODEC
+        CompoundTag tag = TagParser.parseCompoundFully(text);
+        DataComponentPatch patch = DataComponentPatch.CODEC
                 .parse(new Dynamic<>(NbtOps.INSTANCE, tag)).result().orElse(null);
         return patch == null || patch.isEmpty() ? null : patch;
-        *///?} else {
-        return tag;
-        //?}
     }
 
     public Item item() {
@@ -113,11 +88,7 @@ public final class ItemKey {
     public ItemStack toStack(int count) {
         ItemStack stack = new ItemStack(item, count);
         if (data == null) return stack;
-        //? if >=1.20.5 {
-        /*stack.applyComponents((DataComponentPatch) data);
-        *///?} else {
-        stack.setTag(((CompoundTag) data).copy());
-        //?}
+        stack.applyComponents((DataComponentPatch) data);
         return stack;
     }
 

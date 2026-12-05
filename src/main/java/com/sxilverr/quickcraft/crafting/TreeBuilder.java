@@ -1,11 +1,10 @@
 package com.sxilverr.quickcraft.crafting;
 
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import com.sxilverr.quickcraft.platform.Services;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.Ingredient;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -21,11 +20,7 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 public class TreeBuilder {
-    //? if >=1.20.5 {
-    /*public static final ResourceLocation MANUAL = ResourceLocation.fromNamespaceAndPath("quickcraft", "manual");
-    *///?} else {
-    public static final ResourceLocation MANUAL = new ResourceLocation("quickcraft", "manual");
-    //?}
+    public static final Identifier MANUAL = Identifier.fromNamespaceAndPath("quickcraft", "manual");
 
     private final RecipeResolver resolver;
     private final List<Item> preferred;
@@ -33,7 +28,7 @@ public class TreeBuilder {
     private final int maxNodes;
     private static final int REACH_DEPTH = 6;
 
-    private Map<ItemKey, ResourceLocation> recipeOverrides = Map.of();
+    private Map<ItemKey, Identifier> recipeOverrides = Map.of();
     private Map<String, Item> ingredientChoices = Map.of();
     private Availability availability = Availability.NONE;
     private Stations stations;
@@ -63,7 +58,7 @@ public class TreeBuilder {
         this.maxNodes = maxNodes;
     }
 
-    public CraftNode build(ItemStack target, int quantity, Map<ItemKey, ResourceLocation> overrides,
+    public CraftNode build(ItemStack target, int quantity, Map<ItemKey, Identifier> overrides,
                            Map<String, Item> ingredientChoices,
                            Availability availability, Stations stations, boolean collapseOwned, boolean hideLooping) {
         this.recipeOverrides = overrides == null ? Map.of() : overrides;
@@ -143,7 +138,7 @@ public class TreeBuilder {
         Map<ItemKey, Integer> needs = new LinkedHashMap<>();
         Map<ItemKey, ItemStack[]> childOptions = new LinkedHashMap<>();
         List<ItemKey> catalysts = new ArrayList<>();
-        for (Ingredient ingredient : option.inputs()) {
+        for (Input ingredient : option.inputs()) {
             if (ingredient.isEmpty()) continue;
             ItemStack[] items = ingredient.getItems();
             ItemStack choice = chooseIngredient(ingredient);
@@ -190,7 +185,7 @@ public class TreeBuilder {
     private Map<ItemKey, Integer> needs(RecipeOption option, int requiredCount) {
         int crafts = ceilDiv(Math.max(1, requiredCount), Math.max(1, option.resultCount()));
         Map<ItemKey, Integer> needs = new HashMap<>();
-        for (Ingredient ingredient : option.inputs()) {
+        for (Input ingredient : option.inputs()) {
             if (ingredient.isEmpty()) continue;
             ItemStack choice = chooseIngredient(ingredient);
             if (choice.isEmpty()) continue;
@@ -230,7 +225,7 @@ public class TreeBuilder {
                                  Set<ItemKey> path) {
         if (alternatives.isEmpty()) return -1;
 
-        ResourceLocation override = recipeOverrides.get(ItemKey.of(output));
+        Identifier override = recipeOverrides.get(ItemKey.of(output));
         if (MANUAL.equals(override)) return -1;
         if (override != null) {
             for (int i = 0; i < alternatives.size(); i++) {
@@ -263,7 +258,7 @@ public class TreeBuilder {
         boolean selfReferencing = referencesOutput(output, option);
         boolean missingCatalyst = missingCatalyst(option);
         int preferredHits = 0;
-        for (Ingredient ingredient : option.inputs()) {
+        for (Input ingredient : option.inputs()) {
             if (!ingredient.isEmpty() && ingredientAcceptsPreferred(ingredient)) preferredHits++;
         }
 
@@ -291,7 +286,7 @@ public class TreeBuilder {
     private boolean referencesOutput(ItemStack output, RecipeOption option) {
         if (option == null) return false;
         ItemKey outputKey = ItemKey.of(output);
-        for (Ingredient ingredient : option.inputs()) {
+        for (Input ingredient : option.inputs()) {
             if (ingredient.isEmpty()) continue;
             ItemStack choice = chooseIngredient(ingredient);
             if (choice.isEmpty()) continue;
@@ -300,7 +295,7 @@ public class TreeBuilder {
         return false;
     }
 
-    private boolean ingredientAcceptsPreferred(Ingredient ingredient) {
+    private boolean ingredientAcceptsPreferred(Input ingredient) {
         return Arrays.stream(ingredient.getItems()).anyMatch(stack -> preferred.contains(stack.getItem()));
     }
 
@@ -314,7 +309,7 @@ public class TreeBuilder {
     }
 
     private boolean missingCatalyst(RecipeOption option) {
-        for (Ingredient ingredient : option.inputs()) {
+        for (Input ingredient : option.inputs()) {
             if (ingredient == null || ingredient.isEmpty()) continue;
             ItemStack[] items = ingredient.getItems();
             if (!isCatalystIngredient(items)) continue;
@@ -336,7 +331,7 @@ public class TreeBuilder {
     private boolean hidesAsLoop(ItemStack output, RecipeOption option) {
         ItemKey outputKey = ItemKey.of(output);
         boolean hidden = false;
-        for (Ingredient ingredient : option.inputs()) {
+        for (Input ingredient : option.inputs()) {
             if (ingredient.isEmpty()) continue;
             ItemStack choice = chooseIngredient(ingredient);
             if (choice.isEmpty()) continue;
@@ -411,7 +406,7 @@ public class TreeBuilder {
     }
 
     private boolean cookedFromRaw(ItemKey item, ItemKey output, Set<ItemKey> visited, int depth) {
-        for (Ingredient ingredient : resolver.cookingInputs(item.toStack(1))) {
+        for (Input ingredient : resolver.cookingInputs(item.toStack(1))) {
             for (ItemStack stack : ingredient.getItems()) {
                 if (stack.isEmpty()) continue;
                 if (reach(ItemKey.of(stack), output, visited, depth + 1, true).ok()) return true;
@@ -422,7 +417,7 @@ public class TreeBuilder {
 
     private Reach reachRecipe(RecipeOption recipe, ItemKey output, Set<ItemKey> visited, int depth) {
         Set<ItemKey> cycles = new HashSet<>();
-        for (Ingredient ingredient : recipe.inputs()) {
+        for (Input ingredient : recipe.inputs()) {
             if (ingredient.isEmpty()) continue;
             ItemStack[] items = ingredient.getItems();
             if (items.length == 0 || isCatalystIngredient(items)) continue;
@@ -445,7 +440,7 @@ public class TreeBuilder {
         return cycles.isEmpty() ? Reach.OK : new Reach(false, cycles);
     }
 
-    private ItemStack chooseIngredient(Ingredient ingredient) {
+    private ItemStack chooseIngredient(Input ingredient) {
         ItemStack[] items = ingredient.getItems();
         if (items.length == 0) return ItemStack.EMPTY;
         if (items.length > 1) {

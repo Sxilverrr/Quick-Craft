@@ -8,7 +8,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CraftingTableBlock;
-import net.minecraft.world.level.block.FletchingTableBlock;
 import net.minecraft.world.level.block.SmithingTableBlock;
 import net.minecraft.world.level.block.StonecutterBlock;
 
@@ -67,7 +66,6 @@ public final class StationScan {
 
     private static Station genericStation(Block block) {
         if (block instanceof SmithingTableBlock) return Station.SMITHING;
-        if (block instanceof FletchingTableBlock) return null;
         if (block instanceof CraftingTableBlock) return Station.CRAFTING;
         if (block instanceof StonecutterBlock) return Station.STONECUTTER;
         return null;

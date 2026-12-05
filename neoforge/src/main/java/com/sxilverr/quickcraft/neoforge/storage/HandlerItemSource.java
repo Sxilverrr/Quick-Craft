@@ -2,8 +2,10 @@ package com.sxilverr.quickcraft.neoforge.storage;
 
 import com.sxilverr.quickcraft.storage.ItemSource;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -11,14 +13,10 @@ import java.util.List;
 public class HandlerItemSource implements ItemSource {
     private static final int MAX_DRAIN_ROUNDS = 256;
 
-    private final IItemHandler handler;
+    private final ResourceHandler<ItemResource> handler;
     private final ItemStack icon;
 
-    public HandlerItemSource(IItemHandler handler) {
-        this(handler, ItemStack.EMPTY);
-    }
-
-    public HandlerItemSource(IItemHandler handler, ItemStack icon) {
+    public HandlerItemSource(ResourceHandler<ItemResource> handler, ItemStack icon) {
         this.handler = handler;
         this.icon = icon;
     }
@@ -31,70 +29,59 @@ public class HandlerItemSource implements ItemSource {
     @Override
     public List<ItemStack> snapshot() {
         List<ItemStack> out = new ArrayList<>();
-        for (int i = 0; i < handler.getSlots(); i++) {
-            ItemStack stack = handler.getStackInSlot(i);
-            if (stack.isEmpty() || !extractable(i)) continue;
-            out.add(stack.copy());
+        for (int i = 0; i < handler.size(); i++) {
+            ItemResource resource = handler.getResource(i);
+            int amount = handler.getAmountAsInt(i);
+            if (resource.isEmpty() || amount <= 0 || !extractable(i, resource)) continue;
+            out.add(resource.toStack(amount));
         }
         return out;
     }
 
-    @Override
-    public int extract(ItemStack representative, int amount, boolean simulate) {
-        int remaining = amount;
-        for (int i = 0; i < handler.getSlots() && remaining > 0; i++) {
-            ItemStack stack = handler.getStackInSlot(i);
-            if (stack.isEmpty() || !same(stack, representative)) continue;
-            remaining -= simulate ? probe(i, stack, remaining) : drain(i, representative, remaining);
-        }
-        return amount - remaining;
-    }
-
-    private boolean extractable(int slot) {
-        try {
-            return !handler.extractItem(slot, 1, true).isEmpty();
+    private boolean extractable(int index, ItemResource resource) {
+        try (Transaction tx = Transaction.openRoot()) {
+            return handler.extract(index, resource, 1, tx) > 0;
         } catch (RuntimeException e) {
             return false;
         }
     }
 
-    private int probe(int slot, ItemStack stack, int wanted) {
-        ItemStack sample = handler.extractItem(slot, wanted, true);
-        if (sample.isEmpty()) return 0;
-        return Math.min(wanted, Math.max(sample.getCount(), stack.getCount()));
-    }
-
-    private int drain(int slot, ItemStack representative, int wanted) {
-        int taken = 0;
-        for (int round = 0; round < MAX_DRAIN_ROUNDS && taken < wanted; round++) {
-            ItemStack stack = handler.getStackInSlot(slot);
-            if (stack.isEmpty() || !same(stack, representative)) break;
-            ItemStack got = handler.extractItem(slot, wanted - taken, false);
-            if (got.isEmpty()) break;
-            taken += got.getCount();
+    @Override
+    public int extract(ItemStack representative, int amount, boolean simulate) {
+        if (representative.isEmpty() || amount <= 0) return 0;
+        ItemResource resource = ItemResource.of(representative);
+        try (Transaction tx = Transaction.openRoot()) {
+            int taken = 0;
+            for (int round = 0; round < MAX_DRAIN_ROUNDS && taken < amount; round++) {
+                int got = handler.extract(resource, amount - taken, tx);
+                if (got <= 0) break;
+                taken += got;
+            }
+            if (!simulate) tx.commit();
+            return taken;
         }
-        return taken;
-    }
-
-    private static boolean same(ItemStack a, ItemStack b) {
-        return ItemStack.isSameItemSameComponents(a, b);
     }
 
     @Override
     public ItemStack insert(ItemStack stack, boolean simulate) {
-        return ItemHandlerHelper.insertItemStacked(handler, stack.copy(), simulate);
+        if (stack.isEmpty()) return ItemStack.EMPTY;
+        try (Transaction tx = Transaction.openRoot()) {
+            int inserted = ResourceHandlerUtil.insertStacking(handler, ItemResource.of(stack), stack.getCount(), tx);
+            if (!simulate) tx.commit();
+            return stack.copyWithCount(stack.getCount() - inserted);
+        }
     }
 
     @Override
     public int totalSlots() {
-        return handler.getSlots();
+        return handler.size();
     }
 
     @Override
     public int freeSlots() {
         int free = 0;
-        for (int i = 0; i < handler.getSlots(); i++) {
-            if (handler.getStackInSlot(i).isEmpty()) free++;
+        for (int i = 0; i < handler.size(); i++) {
+            if (handler.getResource(i).isEmpty() || handler.getAmountAsLong(i) <= 0) free++;
         }
         return free;
     }

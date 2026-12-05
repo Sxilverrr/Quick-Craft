@@ -2,16 +2,19 @@ package com.sxilverr.quickcraft.crafting;
 
 import com.sxilverr.quickcraft.integration.OriginHint;
 import com.sxilverr.quickcraft.integration.QuickCraftIntegrations;
-import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.context.ContextMap;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Recipe;
-import net.minecraft.world.item.crafting.RecipeManager;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.display.SlotDisplayContext;
+import net.minecraft.world.level.Level;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -34,13 +37,13 @@ public final class ItemOrigins {
     private static final Map<ItemKey, List<MachineRecipeOption>> RECIPES = new HashMap<>();
 
     private static Map<Item, Set<String>> typeIndex;
-    private static RecipeManager boundManager;
+    private static Collection<RecipeHolder<?>> boundManager;
     private static boolean boundViewer;
 
     private ItemOrigins() {
     }
 
-    public static List<OriginHint> of(RecipeManager manager, RegistryAccess registryAccess, ItemStack stack) {
+    public static List<OriginHint> of(Collection<RecipeHolder<?>> manager, Level level, ItemStack stack) {
         if (manager == null || stack == null || stack.isEmpty()) return List.of();
         boolean viewer = QuickCraftIntegrations.canFindOrigins();
         if (boundManager != manager) {
@@ -54,11 +57,11 @@ public final class ItemOrigins {
             RECIPES.clear();
             boundViewer = viewer;
         }
-        return MEMO.computeIfAbsent(ItemKey.of(stack), key -> resolve(manager, registryAccess, key.toStack(1)));
+        return MEMO.computeIfAbsent(ItemKey.of(stack), key -> resolve(manager, level, key.toStack(1)));
     }
 
-    public static List<MachineRecipeOption> recipes(RecipeManager manager, RegistryAccess registryAccess, ItemStack stack) {
-        List<OriginHint> hints = of(manager, registryAccess, stack);
+    public static List<MachineRecipeOption> recipes(Collection<RecipeHolder<?>> manager, Level level, ItemStack stack) {
+        List<OriginHint> hints = of(manager, level, stack);
         return RECIPES.computeIfAbsent(ItemKey.of(stack), key -> hints.stream().flatMap(hint -> hint.recipes().stream()).toList());
     }
 
@@ -69,11 +72,11 @@ public final class ItemOrigins {
         boundManager = null;
     }
 
-    private static List<OriginHint> resolve(RecipeManager manager, RegistryAccess registryAccess, ItemStack stack) {
+    private static List<OriginHint> resolve(Collection<RecipeHolder<?>> manager, Level level, ItemStack stack) {
         List<OriginHint> viewer = QuickCraftIntegrations.origins(stack);
         if (!viewer.isEmpty()) return trim(viewer);
         if (QuickCraftIntegrations.canFindOrigins()) return List.of();
-        Set<String> types = index(manager, registryAccess).get(stack.getItem());
+        Set<String> types = index(manager, level).get(stack.getItem());
         if (types == null || types.isEmpty()) return List.of();
         List<OriginHint> out = new ArrayList<>();
         for (String type : types) {
@@ -100,14 +103,15 @@ public final class ItemOrigins {
         return new OriginHint(icon, icon.getHoverName().getString());
     }
 
-    private static Map<Item, Set<String>> index(RecipeManager manager, RegistryAccess registryAccess) {
+    private static Map<Item, Set<String>> index(Collection<RecipeHolder<?>> manager, Level level) {
         if (typeIndex != null) return typeIndex;
         Map<Item, Set<String>> collected = new HashMap<>();
-        for (RecipeEntries.Entry<Recipe<?>> entry : RecipeEntries.all(manager)) {
-            Recipe<?> recipe = entry.recipe();
-            ResourceLocation typeId = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());
+        ContextMap context = SlotDisplayContext.fromLevel(level);
+        for (RecipeHolder<?> entry : manager) {
+            Recipe<?> recipe = entry.value();
+            Identifier typeId = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());
             if (typeId == null || StationRules.isSupportedRecipeType(typeId)) continue;
-            ItemStack result = RecipeResolver.safeResult(recipe, registryAccess);
+            ItemStack result = RecipeResolver.result(recipe, context);
             if (result.isEmpty()) continue;
             collected.computeIfAbsent(result.getItem(), k -> new LinkedHashSet<>()).add(typeId.toString());
         }
