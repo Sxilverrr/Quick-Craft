@@ -5,7 +5,7 @@ import com.sxilverr.quickcraft.storage.ItemSource;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
-import net.fabricmc.fabric.api.transfer.v1.item.InventoryStorage;
+import net.fabricmc.fabric.api.transfer.v1.item.ContainerStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.item.PlayerInventoryStorage;
@@ -18,6 +18,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.level.Level;
 
 import java.nio.file.Path;
@@ -36,7 +37,8 @@ public class FabricPlatformHelper implements IPlatformHelper {
 
     @Override
     public ItemStack getCraftingRemainder(ItemStack stack) {
-        return stack.getRecipeRemainder();
+        ItemStackTemplate remainder = stack.getCraftingRemainder();
+        return remainder == null ? ItemStack.EMPTY : remainder.create();
     }
 
     @Override
@@ -63,7 +65,7 @@ public class FabricPlatformHelper implements IPlatformHelper {
 
     @Override
     public ItemSource containerStorage(Container container, ItemStack icon) {
-        return new StorageItemSource(InventoryStorage.of(container, null), icon);
+        return new StorageItemSource(ContainerStorage.of(container, null), icon);
     }
 
     @Override

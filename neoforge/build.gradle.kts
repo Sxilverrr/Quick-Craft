@@ -1,7 +1,7 @@
 @file:Suppress("UnstableApiUsage")
 
 plugins {
-    id("dev.architectury.loom")
+    id("dev.architectury.loom-no-remap")
     id("architectury-plugin")
     id("com.gradleup.shadow")
 }
@@ -47,19 +47,19 @@ repositories {
 
 dependencies {
     minecraft("com.mojang:minecraft:$minecraft")
-    mappings(loom.officialMojangMappings())
     "neoForge"("net.neoforged:neoforge:${common.mod.dep("neoforge_loader")}")
 
-    modLocalRuntime("mezz.jei:jei-$minecraft-neoforge:${common.mod.dep("jei")}") { isTransitive = false }
-    modLocalRuntime("net.mezzdev.config:mezz_config-$minecraft-neoforge:${common.mod.dep("mezz_config")}") { isTransitive = false }
+    localRuntime("mezz.jei:jei-$minecraft-neoforge:${common.mod.dep("jei")}") { isTransitive = false }
+    localRuntime("net.mezzdev.config:mezz_config-$minecraft-neoforge:${common.mod.dep("mezz_config")}") { isTransitive = false }
+    localRuntime("net.mezzdev.config:mezz_config_gui-$minecraft-neoforge:${common.mod.dep("mezz_config_gui")}") { isTransitive = false }
 
-    modCompileOnly("top.theillusivec4.curios:curios-neoforge:14.0.0+1.21.11")
-    modCompileOnly("maven.modrinth:sophisticated-core:1.21.11-1.5.2.2348")
-    modCompileOnly("maven.modrinth:sophisticated-backpacks:1.21.11-3.26.4.2261")
-    modCompileOnly("maven.modrinth:sophisticated-storage:1.21.11-1.5.102.2142")
-    modCompileOnly("maven.modrinth:travelersbackpack:456c47fG")
+    compileOnly("top.theillusivec4.curios:curios-neoforge:${common.mod.dep("curios")}")
+    compileOnly("maven.modrinth:sophisticated-core:${common.mod.dep("sophisticated_core")}")
+    compileOnly("maven.modrinth:sophisticated-backpacks:${common.mod.dep("sophisticated_backpacks")}")
+    compileOnly("maven.modrinth:sophisticated-storage:${common.mod.dep("sophisticated_storage")}")
+    compileOnly("maven.modrinth:travelersbackpack:${common.mod.dep("travelers_backpack_neoforge")}")
 
-    commonBundle(project(common.path, "namedElements")) { isTransitive = false }
+    commonBundle(project(common.path)) { isTransitive = false }
     shadowBundle(project(common.path, "transformProductionNeoForge")) { isTransitive = false }
 }
 
@@ -72,23 +72,17 @@ loom {
 
 java {
     withSourcesJar()
-    targetCompatibility = JavaVersion.VERSION_21
-    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_25
+    sourceCompatibility = JavaVersion.VERSION_25
 }
 
 tasks.jar {
     archiveClassifier = "dev"
 }
 
-tasks.remapJar {
-    input = tasks.shadowJar.get().archiveFile
-    archiveClassifier = null
-    dependsOn(tasks.shadowJar)
-}
-
 tasks.shadowJar {
     configurations = listOf(shadowBundle)
-    archiveClassifier = "dev-shadow"
+    archiveClassifier = null
     exclude("fabric.mod.json", "architectury.common.json")
 }
 
@@ -101,6 +95,10 @@ tasks.processResources {
     )
 }
 
+tasks.assemble {
+    dependsOn(tasks.shadowJar)
+}
+
 tasks.build {
     group = "versioned"
     description = "Must run through 'chiseledBuild'"
@@ -109,7 +107,7 @@ tasks.build {
 tasks.register<Copy>("buildAndCollect") {
     group = "versioned"
     description = "Must run through 'chiseledBuild'"
-    from(tasks.remapJar.get().archiveFile, tasks.remapSourcesJar.get().archiveFile)
+    from(tasks.shadowJar.get().archiveFile, tasks.named<Jar>("sourcesJar").get().archiveFile)
     into(rootProject.layout.buildDirectory.file("libs/${mod.version}/$loader"))
     dependsOn("build")
 }

@@ -1,5 +1,6 @@
 package com.sxilverr.quickcraft.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.sxilverr.quickcraft.integration.jer.JerIntegration;
 import com.sxilverr.quickcraft.network.QuickCraftNetwork;
 import com.sxilverr.quickcraft.craft.EmcFormat;
@@ -30,7 +31,7 @@ import com.sxilverr.quickcraft.storage.LabeledSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -54,7 +55,6 @@ import com.sxilverr.quickcraft.integration.OriginHint;
 import com.sxilverr.quickcraft.integration.QuickCraftIntegrations;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
-import org.lwjgl.glfw.GLFW;
 
 import java.math.BigInteger;
 import java.util.ArrayDeque;
@@ -230,7 +230,7 @@ public class QuickCraftScreen extends Screen {
         if (!history.isEmpty()) {
             retarget(history.pop(), false);
         } else {
-            this.minecraft.setScreen(null);
+            QuickCraftClient.setScreen(null);
         }
     }
 
@@ -239,7 +239,7 @@ public class QuickCraftScreen extends Screen {
         Set<MachineRecipeOption> machines = new LinkedHashSet<>();
         collectMachines(root, machines);
         QuickCraftNetwork.sendCraftRequest(target, requested, overrides, ingredientChoices, ClientDepositTargets.selectedId(), List.copyOf(machines));
-        this.minecraft.setScreen(null);
+        QuickCraftClient.setScreen(null);
     }
 
     private static void collectMachines(CraftNode node, Set<MachineRecipeOption> out) {
@@ -280,7 +280,6 @@ public class QuickCraftScreen extends Screen {
 
         quantityBox = new EditBox(this.font, this.width - 146, 4, 46, 16, Component.translatable("quickcraft.screen.quantity"));
         quantityBox.setValue(String.valueOf(quantity));
-        quantityBox.setFilter(s -> suppressResponder || s.matches("\\d{0,6}"));
         quantityBox.setResponder(this::onQuantityChanged);
         addRenderableWidget(quantityBox);
 
@@ -352,7 +351,7 @@ public class QuickCraftScreen extends Screen {
         return haveCounts.getOrDefault(key, 0) + emcSupplied.getOrDefault(key, 0);
     }
 
-    private void renderEmc(GuiGraphics g) {
+    private void renderEmc(GuiGraphicsExtractor g) {
         if (emcTotalText == null && emcCostText == null) return;
         String totalPart = emcTotalText == null ? "" : I18n.get("quickcraft.screen.emc_total", emcTotalText);
         String costPart = emcCostText == null ? "" : I18n.get("quickcraft.screen.emc_uses", emcCostText);
@@ -365,10 +364,10 @@ public class QuickCraftScreen extends Screen {
         boolean stationBar = missingStation != null || treeLimited;
         if (!stationBar) g.fill(x - 6, 24, right + 8, 38, COLOR_BAR);
 
-        if (!totalPart.isEmpty()) g.drawString(this.font, totalPart, x, 27, COLOR_EMC, false);
+        if (!totalPart.isEmpty()) g.text(this.font, totalPart, x, 27, COLOR_EMC, false);
         if (!costPart.isEmpty()) {
             int costX = x + this.font.width(totalPart + gap);
-            g.drawString(this.font, costPart, costX, 27, emcAffordable ? COLOR_EMC : COLOR_MISSING, false);
+            g.text(this.font, costPart, costX, 27, emcAffordable ? COLOR_EMC : COLOR_MISSING, false);
         }
     }
 
@@ -449,17 +448,17 @@ public class QuickCraftScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         int keyCode = event.key();
-        if (depositMenuOpen && keyCode == GLFW.GLFW_KEY_ESCAPE) {
+        if (depositMenuOpen && keyCode == InputConstants.KEY_ESCAPE) {
             depositMenuOpen = false;
             return true;
         }
-        if (depositMenuOpen && keyCode == GLFW.GLFW_KEY_BACKSPACE) {
+        if (depositMenuOpen && keyCode == InputConstants.KEY_BACKSPACE) {
             if (!depositSearch.isEmpty()) depositSearch = depositSearch.substring(0, depositSearch.length() - 1);
             depositScroll = 0;
             return true;
         }
         if (copyMenuOpen) {
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            if (keyCode == InputConstants.KEY_ESCAPE) {
                 copyMenuOpen = false;
                 return true;
             }
@@ -468,7 +467,7 @@ public class QuickCraftScreen extends Screen {
                 copySelected = Math.floorMod(copySelected + dir, COPY_OPTIONS.length);
                 return true;
             }
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+            if (keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER) {
                 doCopy(copySelected);
                 copyMenuOpen = false;
                 return true;
@@ -516,8 +515,8 @@ public class QuickCraftScreen extends Screen {
     }
 
     private static int tagDirection(int keyCode) {
-        if (keyCode == GLFW.GLFW_KEY_W || keyCode == GLFW.GLFW_KEY_UP) return -1;
-        if (keyCode == GLFW.GLFW_KEY_S || keyCode == GLFW.GLFW_KEY_DOWN) return 1;
+        if (keyCode == InputConstants.KEY_W || keyCode == InputConstants.KEY_UP) return -1;
+        if (keyCode == InputConstants.KEY_S || keyCode == InputConstants.KEY_DOWN) return 1;
         return 0;
     }
 
@@ -528,7 +527,7 @@ public class QuickCraftScreen extends Screen {
     }
 
     private static boolean isShiftKey(int keyCode) {
-        return keyCode == GLFW.GLFW_KEY_LEFT_SHIFT || keyCode == GLFW.GLFW_KEY_RIGHT_SHIFT;
+        return keyCode == InputConstants.KEY_LSHIFT || keyCode == InputConstants.KEY_RSHIFT;
     }
 
     private void applyShiftState(boolean shift) {
@@ -546,6 +545,12 @@ public class QuickCraftScreen extends Screen {
 
     private void onQuantityChanged(String value) {
         if (suppressResponder) return;
+        String digits = value.replaceAll("\\D", "");
+        if (digits.length() > 6) digits = digits.substring(0, 6);
+        if (!digits.equals(value)) {
+            quantityBox.setValue(digits);
+            return;
+        }
         maxMode = false;
         baseQuantity = value.isEmpty() ? 1 : Math.max(1, safeParse(value));
         quantity = baseQuantity;
@@ -808,12 +813,12 @@ public class QuickCraftScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(g, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        super.extractBackground(g, mouseX, mouseY, partialTick);
 
         updateControlsHover(mouseX, mouseY);
         boolean overChrome = overDepositBox(mouseX, mouseY) || (depositMenuOpen && overDepositMenu(mouseX, mouseY))
@@ -849,8 +854,8 @@ public class QuickCraftScreen extends Screen {
         int qtyWidth = this.font.width(qtyLabel);
         String title = this.font.plainSubstrByWidth(I18n.get("quickcraft.screen.title", target.getHoverName().getString()),
                 this.width - 212 - qtyWidth);
-        g.drawString(this.font, title, DEP_X + DEP_W + 6, 8, 0xFFFFFFFF, false);
-        g.drawString(this.font, qtyLabel, this.width - 166 - qtyWidth, 8, 0xFFFFFFFF, false);
+        g.text(this.font, title, DEP_X + DEP_W + 6, 8, 0xFFFFFFFF, false);
+        g.text(this.font, qtyLabel, this.width - 166 - qtyWidth, 8, 0xFFFFFFFF, false);
         renderDepositControl(g, mouseX, mouseY);
         drawTab(g, CT_X, I18n.get("quickcraft.screen.controls"), overControlsArea(mouseX, mouseY));
         drawTab(g, HIST_X, I18n.get("quickcraft.screen.history"), historyOpen || overTab(mouseX, mouseY, HIST_X));
@@ -863,22 +868,22 @@ public class QuickCraftScreen extends Screen {
                     ? StationIcons.name(missingStation)
                     : options.get(Math.floorMod(stationSelectedIndex, options.size())).getHoverName().getString();
             String prefix = I18n.get("quickcraft.screen.missing_station");
-            g.drawString(this.font, prefix, 8, 27, COLOR_MISSING, false);
+            g.text(this.font, prefix, 8, 27, COLOR_MISSING, false);
             stationNameX = 8 + this.font.width(prefix);
             int nameW = this.font.width(name);
             hoveringStationName = in(mouseX, mouseY, stationNameX, 25, nameW, 12);
-            g.drawString(this.font, name, stationNameX, 27, hoveringStationName ? 0xFFFFFF55 : COLOR_MISSING, false);
+            g.text(this.font, name, stationNameX, 27, hoveringStationName ? 0xFFFFFF55 : COLOR_MISSING, false);
         } else if (treeLimited) {
             hoveringStationName = false;
             g.fill(0, 24, this.width, 38, COLOR_BAR);
-            g.drawString(this.font, I18n.get("quickcraft.tree_limit"), 8, 27, COLOR_MISSING, false);
+            g.text(this.font, I18n.get("quickcraft.tree_limit"), 8, 27, COLOR_MISSING, false);
         } else {
             hoveringStationName = false;
         }
 
         renderEmc(g);
 
-        super.render(g, mouseX, mouseY, partialTick);
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
 
         if (summaryVisible()) renderSummary(g, mouseX, mouseY);
 
@@ -908,7 +913,7 @@ public class QuickCraftScreen extends Screen {
         }
     }
 
-    private void renderStationDropdown(GuiGraphics g, int anchorX) {
+    private void renderStationDropdown(GuiGraphicsExtractor g, int anchorX) {
         List<ItemStack> options = StationProviders.icons(missingStation);
         if (options.isEmpty()) return;
         int total = options.size();
@@ -923,7 +928,7 @@ public class QuickCraftScreen extends Screen {
         int h = HEADER_H + visible * ROW_H + 4;
         g.fill(x, top, x + w, top + h, 0xF0080808);
         g.fill(x, top, x + w, top + HEADER_H, 0xF0202020);
-        g.drawString(this.font, header, x + 5, top + 3, 0xFFFFFFFF, false);
+        g.text(this.font, header, x + 5, top + 3, 0xFFFFFFFF, false);
         int listTop = top + HEADER_H + 2;
         for (int r = 0; r < visible; r++) {
             int idx = r + scroll;
@@ -931,23 +936,23 @@ public class QuickCraftScreen extends Screen {
             ItemStack icon = options.get(idx);
             int ry = listTop + r * ROW_H;
             if (idx == selected) g.fill(x + 2, ry - 1, x + w - 2, ry + ROW_H - 3, 0x50FFFFFF);
-            g.renderItem(icon, x + 5, ry);
-            g.drawString(this.font, trim(icon.getHoverName().getString(), 24), x + 26, ry + 4,
+            g.item(icon, x + 5, ry);
+            g.text(this.font, trim(icon.getHoverName().getString(), 24), x + 26, ry + 4,
                     idx == selected ? 0xFFFFFF55 : 0xFFFFFFFF, false);
         }
         if (total > maxVisible) {
-            if (scroll > 0) g.drawString(this.font, "▲", x + w - 11, listTop, 0xFFFFFFFF, false);
-            if (scroll + maxVisible < total) g.drawString(this.font, "▼", x + w - 11, top + h - 10, 0xFFFFFFFF, false);
+            if (scroll > 0) g.text(this.font, "▲", x + w - 11, listTop, 0xFFFFFFFF, false);
+            if (scroll + maxVisible < total) g.text(this.font, "▼", x + w - 11, top + h - 10, 0xFFFFFFFF, false);
         }
     }
 
-    private void renderDepositControl(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderDepositControl(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         boolean active = depositMenuOpen || overDepositBox(mouseX, mouseY);
         g.fill(DEP_X, DEP_Y, DEP_X + DEP_W, DEP_Y + DEP_H, active ? 0xFF3A3A3A : 0x90000000);
-        g.renderOutline(DEP_X, DEP_Y, DEP_W, DEP_H, active ? 0xFFAAAAAA : 0xFF555555);
+        g.outline(DEP_X, DEP_Y, DEP_W, DEP_H, active ? 0xFFAAAAAA : 0xFF555555);
         ItemStack icon = depositIcon(ClientDepositTargets.selected());
-        if (!icon.isEmpty()) g.renderItem(icon, DEP_X + 1, DEP_Y);
-        g.drawString(this.font, "▾", DEP_X + DEP_W - 8, DEP_Y + 4, 0xFFDDDDDD, false);
+        if (!icon.isEmpty()) g.item(icon, DEP_X + 1, DEP_Y);
+        g.text(this.font, "▾", DEP_X + DEP_W - 8, DEP_Y + 4, 0xFFDDDDDD, false);
     }
 
     private List<ClientDepositTargets.Target> depositFiltered() {
@@ -961,7 +966,7 @@ public class QuickCraftScreen extends Screen {
         return DEP_Y + DEP_H + 2 + HEADER_H + DEP_SEARCH_H + 2;
     }
 
-    private void renderDepositMenu(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderDepositMenu(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         List<ClientDepositTargets.Target> list = depositFiltered();
         int total = list.size();
         int visible = Math.min(MAX_VISIBLE, total);
@@ -974,12 +979,12 @@ public class QuickCraftScreen extends Screen {
         int h = HEADER_H + DEP_SEARCH_H + Math.max(1, visible) * ROW_H + 6;
         g.fill(x, top, x + MENU_W, top + h, 0xF0080808);
         g.fill(x, top, x + MENU_W, top + HEADER_H, 0xF0202020);
-        g.drawString(this.font, I18n.get("quickcraft.deposit.header"), x + 5, top + 3, 0xFFFFFFFF, false);
+        g.text(this.font, I18n.get("quickcraft.deposit.header"), x + 5, top + 3, 0xFFFFFFFF, false);
 
         g.fill(x + 4, searchTop + 1, x + MENU_W - 4, searchTop + DEP_SEARCH_H - 1, 0xFF101010);
-        g.renderOutline(x + 4, searchTop + 1, MENU_W - 8, DEP_SEARCH_H - 2, 0xFF555555);
+        g.outline(x + 4, searchTop + 1, MENU_W - 8, DEP_SEARCH_H - 2, 0xFF555555);
         boolean empty = depositSearch.isEmpty();
-        g.drawString(this.font, trim(empty ? I18n.get("quickcraft.deposit.search") : depositSearch, 34), x + 8, searchTop + 4,
+        g.text(this.font, trim(empty ? I18n.get("quickcraft.deposit.search") : depositSearch, 34), x + 8, searchTop + 4,
                 empty ? 0xFF777777 : 0xFFFFFFFF, false);
 
         String selectedId = ClientDepositTargets.selectedId();
@@ -993,15 +998,15 @@ public class QuickCraftScreen extends Screen {
             if (isSelected) g.fill(x + 2, ry - 1, x + MENU_W - 2, ry + ROW_H - 3, 0x5000FF00);
             else if (rowHover) g.fill(x + 2, ry - 1, x + MENU_W - 2, ry + ROW_H - 3, 0x40FFFFFF);
             ItemStack rowIcon = depositIcon(target);
-            if (!rowIcon.isEmpty()) g.renderItem(rowIcon, x + 4, ry);
-            g.drawString(this.font, trim(target.label().getString(), 30), x + 25, ry + 4, isSelected ? 0xFF55FF55 : 0xFFFFFFFF, false);
+            if (!rowIcon.isEmpty()) g.item(rowIcon, x + 4, ry);
+            g.text(this.font, trim(target.label().getString(), 30), x + 25, ry + 4, isSelected ? 0xFF55FF55 : 0xFFFFFFFF, false);
         }
         if (total == 0) {
-            g.drawString(this.font, I18n.get("quickcraft.deposit.no_matches"), x + 8, listTop + 4, 0xFF888888, false);
+            g.text(this.font, I18n.get("quickcraft.deposit.no_matches"), x + 8, listTop + 4, 0xFF888888, false);
         }
         if (total > MAX_VISIBLE) {
-            if (depositScroll > 0) g.drawString(this.font, "▲", x + MENU_W - 11, listTop, 0xFFFFFFFF, false);
-            if (depositScroll + MAX_VISIBLE < total) g.drawString(this.font, "▼", x + MENU_W - 11, top + h - 10, 0xFFFFFFFF, false);
+            if (depositScroll > 0) g.text(this.font, "▲", x + MENU_W - 11, listTop, 0xFFFFFFFF, false);
+            if (depositScroll + MAX_VISIBLE < total) g.text(this.font, "▼", x + MENU_W - 11, top + h - 10, 0xFFFFFFFF, false);
         }
     }
 
@@ -1011,7 +1016,7 @@ public class QuickCraftScreen extends Screen {
         return r < 0 ? null : list.get(r + depositScroll);
     }
 
-    private void drawDepositRowTooltip(GuiGraphics g, int mouseX, int mouseY) {
+    private void drawDepositRowTooltip(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         ClientDepositTargets.Target target = depositRowAt(mouseY);
         if (target == null) return;
         List<Component> lines = new ArrayList<>();
@@ -1023,7 +1028,7 @@ public class QuickCraftScreen extends Screen {
         g.setComponentTooltipForNextFrame(this.font, lines, mouseX, mouseY);
     }
 
-    private void drawDepositTooltip(GuiGraphics g, int mouseX, int mouseY) {
+    private void drawDepositTooltip(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         ClientDepositTargets.Target selected = ClientDepositTargets.selected();
         List<Component> lines = new ArrayList<>();
         lines.add(Component.translatable("quickcraft.deposit.title").withStyle(ChatFormatting.WHITE));
@@ -1053,6 +1058,8 @@ public class QuickCraftScreen extends Screen {
             depositScroll = 0;
             depositSearch = "";
             this.setFocused(null);
+            //? if >=26.3
+            /*this.minecraft.textInputManager().startTextInput(this);*/
             QuickCraftNetwork.requestDepositTargets();
         }
     }
@@ -1079,11 +1086,11 @@ public class QuickCraftScreen extends Screen {
         return in(mouseX, mouseY, x, this.height - 52, TAB_W, TAB_H);
     }
 
-    private void drawTab(GuiGraphics g, int x, String label, boolean hover) {
+    private void drawTab(GuiGraphicsExtractor g, int x, String label, boolean hover) {
         int y = this.height - 52;
         g.fill(x, y, x + TAB_W, y + TAB_H, hover ? 0xFF3A3A3A : 0xF0202020);
-        g.renderOutline(x, y, TAB_W, TAB_H, hover ? 0xFFAAAAAA : 0xFF555555);
-        g.drawString(this.font, label, x + (TAB_W - this.font.width(label)) / 2, y + 6, hover ? 0xFFFFFFFF : 0xFFCFCFCF, false);
+        g.outline(x, y, TAB_W, TAB_H, hover ? 0xFFAAAAAA : 0xFF555555);
+        g.text(this.font, label, x + (TAB_W - this.font.width(label)) / 2, y + 6, hover ? 0xFFFFFFFF : 0xFFCFCFCF, false);
     }
 
     private boolean overControlsPanelRect(double mouseX, double mouseY) {
@@ -1106,7 +1113,7 @@ public class QuickCraftScreen extends Screen {
         return 5 + 5 * 15 + 12 + 5 + CONTROL_LINES.length * 11 + 6;
     }
 
-    private void renderControlsPanel(GuiGraphics g) {
+    private void renderControlsPanel(GuiGraphicsExtractor g) {
         long elapsed = Util.getMillis() - controlsAnimStart;
         double p = Mth.clamp(elapsed / (double) CONTROLS_SLIDE, 0.0, 1.0);
         double slide = controlsHovered ? easeOut(p) : 1 - easeOut(p);
@@ -1120,22 +1127,22 @@ public class QuickCraftScreen extends Screen {
 
         g.enableScissor(x, 0, x + w, restBottom);
         g.fill(x, top, x + w, top + h, 0xF0080808);
-        g.renderOutline(x, top, w, h, 0xFF555555);
+        g.outline(x, top, w, h, 0xFF555555);
 
         int pad = 5;
         int[] colors = {COLOR_ROOT, COLOR_HAVE, COLOR_CRAFT, COLOR_MISSING, COLOR_DISABLED};
         int y = top + pad;
         for (int i = 0; i < colors.length; i++) {
             g.fill(x + pad, y, x + w - pad, y + 12, colors[i]);
-            g.drawString(this.font, I18n.get(LEGEND[i]), x + pad + 5, y + 2, 0xFFFFFFFF, true);
+            g.text(this.font, I18n.get(LEGEND[i]), x + pad + 5, y + 2, 0xFFFFFFFF, true);
             y += 15;
         }
-        g.drawString(this.font, I18n.get("quickcraft.legend.dimmed"), x + pad, y, 0xFF808080, false);
+        g.text(this.font, I18n.get("quickcraft.legend.dimmed"), x + pad, y, 0xFF808080, false);
         y += 12;
         g.fill(x + pad, y, x + w - pad, y + 1, 0x40FFFFFF);
         y += 4;
         for (String line : CONTROL_LINES) {
-            g.drawString(this.font, I18n.get(line), x + pad, y, 0xFFC8C8C8, false);
+            g.text(this.font, I18n.get(line), x + pad, y, 0xFFC8C8C8, false);
             y += 11;
         }
         g.disableScissor();
@@ -1160,7 +1167,7 @@ public class QuickCraftScreen extends Screen {
         return r < 0 ? -1 : r + historyScroll;
     }
 
-    private void renderHistoryPanel(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderHistoryPanel(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int total = historyEntries.size();
         int visible = Math.min(MAX_VISIBLE, total);
         int maxScroll = Math.max(0, total - MAX_VISIBLE);
@@ -1170,10 +1177,10 @@ public class QuickCraftScreen extends Screen {
         int top = historyPanelTop();
         g.fill(x, top, x + MENU_W, bottom, 0xF0080808);
         g.fill(x, top, x + MENU_W, top + HEADER_H, 0xF0202020);
-        g.drawString(this.font, I18n.get("quickcraft.history.title"), x + 5, top + 3, 0xFFFFFFFF, false);
+        g.text(this.font, I18n.get("quickcraft.history.title"), x + 5, top + 3, 0xFFFFFFFF, false);
         int listTop = top + HEADER_H + 3;
         if (total == 0) {
-            g.drawString(this.font, I18n.get("quickcraft.history.empty"), x + 8, listTop + 4, 0xFF888888, false);
+            g.text(this.font, I18n.get("quickcraft.history.empty"), x + 8, listTop + 4, 0xFF888888, false);
             return;
         }
         for (int r = 0; r < visible; r++) {
@@ -1184,12 +1191,12 @@ public class QuickCraftScreen extends Screen {
             int ry = listTop + r * ROW_H;
             boolean rowHover = in(mouseX, mouseY, x + 2, ry - 1, MENU_W - 4, ROW_H - 2);
             if (rowHover) g.fill(x + 2, ry - 1, x + MENU_W - 2, ry + ROW_H - 3, 0x40FFFFFF);
-            g.renderItem(stack, x + 4, ry - 1);
-            g.drawString(this.font, trim(stack.getHoverName().getString(), 24) + " x" + entry.count(), x + 24, ry + 3, 0xFFFFFFFF, false);
+            g.item(stack, x + 4, ry - 1);
+            g.text(this.font, trim(stack.getHoverName().getString(), 24) + " x" + entry.count(), x + 24, ry + 3, 0xFFFFFFFF, false);
         }
         if (total > MAX_VISIBLE) {
-            if (historyScroll > 0) g.drawString(this.font, "▲", x + MENU_W - 11, listTop, 0xFFFFFFFF, false);
-            if (historyScroll + MAX_VISIBLE < total) g.drawString(this.font, "▼", x + MENU_W - 11, bottom - 10, 0xFFFFFFFF, false);
+            if (historyScroll > 0) g.text(this.font, "▲", x + MENU_W - 11, listTop, 0xFFFFFFFF, false);
+            if (historyScroll + MAX_VISIBLE < total) g.text(this.font, "▼", x + MENU_W - 11, bottom - 10, 0xFFFFFFFF, false);
         }
     }
 
@@ -1200,7 +1207,7 @@ public class QuickCraftScreen extends Screen {
         return head + "…";
     }
 
-    private void drawNodeScaled(GuiGraphics g, NodeView view, float scale) {
+    private void drawNodeScaled(GuiGraphicsExtractor g, NodeView view, float scale) {
         float cx = view.x + view.width / 2.0F;
         float cy = view.y + NodeView.HEIGHT / 2.0F;
         g.pose().pushMatrix();
@@ -1211,7 +1218,7 @@ public class QuickCraftScreen extends Screen {
         g.pose().popMatrix();
     }
 
-    private void drawTreeAnimated(GuiGraphics g) {
+    private void drawTreeAnimated(GuiGraphicsExtractor g) {
         long now = Util.getMillis();
         long elapsed = now - treeAnimStart;
         animData.clear();
@@ -1274,7 +1281,7 @@ public class QuickCraftScreen extends Screen {
         return p * p * p;
     }
 
-    private void renderSummary(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderSummary(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         boolean opening = showSummary;
         long now = Util.getMillis();
         boolean swapping = animate && showSummary && (now - summarySwapStart) < 2 * SUMMARY_SWAP;
@@ -1285,7 +1292,7 @@ public class QuickCraftScreen extends Screen {
         int bottom = this.height - 58;
         g.fill(px, top, px + PANEL_W, bottom, 0xF0080808);
         g.fill(px, top, px + PANEL_W, top + 15, 0xF0202020);
-        g.drawString(this.font, I18n.get("quickcraft.ingredients.title", summaryItems.size()), px + 6, top + 4, 0xFFFFFFFF, false);
+        g.text(this.font, I18n.get("quickcraft.ingredients.title", summaryItems.size()), px + 6, top + 4, 0xFFFFFFFF, false);
 
         int pinX = pinX(px);
         int pinW = pinWidth();
@@ -1331,20 +1338,20 @@ public class QuickCraftScreen extends Screen {
             int dw = copyDropWidth();
             int dh = COPY_OPTIONS.length * COPY_ROW_H + 2;
             g.fill(dx, dy, dx + dw, dy + dh, 0xF0080808);
-            g.renderOutline(dx, dy, dw, dh, 0xFF555555);
+            g.outline(dx, dy, dw, dh, 0xFF555555);
             for (int r = 0; r < COPY_OPTIONS.length; r++) {
                 int ry = dy + 1 + r * COPY_ROW_H;
                 boolean sel = r == copySelected;
                 boolean hov = in(mouseX, mouseY, dx, ry, dw, COPY_ROW_H);
                 if (sel) g.fill(dx + 1, ry, dx + dw - 1, ry + COPY_ROW_H, 0x5000FF00);
                 else if (hov) g.fill(dx + 1, ry, dx + dw - 1, ry + COPY_ROW_H, 0x40FFFFFF);
-                g.drawString(this.font, I18n.get(COPY_OPTIONS[r]), dx + 6, ry + 3, sel ? 0xFF55FF55 : 0xFFFFFFFF, false);
+                g.text(this.font, I18n.get(COPY_OPTIONS[r]), dx + 6, ry + 3, sel ? 0xFF55FF55 : 0xFFFFFFFF, false);
             }
         }
     }
 
-    private void drawTabLabel(GuiGraphics g, String text, int x, int y, int w, int color) {
-        g.drawString(this.font, text, x + (w - this.font.width(text)) / 2, y + 2, color, false);
+    private void drawTabLabel(GuiGraphicsExtractor g, String text, int x, int y, int w, int color) {
+        g.text(this.font, text, x + (w - this.font.width(text)) / 2, y + 2, color, false);
     }
 
     private int pinWidth() {
@@ -1434,7 +1441,7 @@ public class QuickCraftScreen extends Screen {
         playClick();
     }
 
-    private void drawSummaryList(GuiGraphics g, List<Map.Entry<ItemKey, Integer>> items,
+    private void drawSummaryList(GuiGraphicsExtractor g, List<Map.Entry<ItemKey, Integer>> items,
                                  int px, int listTop, int maxRows, int scroll, int dx) {
         for (int r = 0; r < maxRows; r++) {
             int idx = r + scroll;
@@ -1443,23 +1450,23 @@ public class QuickCraftScreen extends Screen {
         }
     }
 
-    private void drawSummaryRow(GuiGraphics g, Map.Entry<ItemKey, Integer> entry, int px, int ry, int dx) {
+    private void drawSummaryRow(GuiGraphicsExtractor g, Map.Entry<ItemKey, Integer> entry, int px, int ry, int dx) {
         ItemStack stack = displayStack(entry.getKey(), entry.getKey().toStack(1));
         int need = entry.getValue();
         int have = haveCounts.getOrDefault(entry.getKey(), 0);
         int fromEmc = emcSupplied.getOrDefault(entry.getKey(), 0);
         int rx = px + dx;
-        g.renderItem(stack, rx + 4, ry + 1);
-        g.renderItemDecorations(this.font, stack, rx + 4, ry + 1);
-        g.drawString(this.font, trim(stack.getHoverName().getString(), 15), rx + 24, ry, 0xFFFFFFFF, false);
+        g.item(stack, rx + 4, ry + 1);
+        g.itemDecorations(this.font, stack, rx + 4, ry + 1);
+        g.text(this.font, trim(stack.getHoverName().getString(), 15), rx + 24, ry, 0xFFFFFFFF, false);
         boolean covered = have + fromEmc >= need || Boolean.TRUE.equals(summaryEmcAffordable.get(entry.getKey()));
         boolean viaEmc = have <= 0 && covered;
         int color = have >= need ? COLOR_HAVE : (covered ? COLOR_EMC : (have > 0 ? COLOR_CRAFT : COLOR_MISSING));
-        g.drawString(this.font, viaEmc ? "EMC" : have + " / " + need, rx + 24, ry + 10, color, false);
+        g.text(this.font, viaEmc ? "EMC" : have + " / " + need, rx + 24, ry + 10, color, false);
         String emcText = summaryEmcText.get(entry.getKey());
         if (emcText != null) {
             int ex = rx + PANEL_W - 6 - this.font.width(emcText);
-            g.drawString(this.font, emcText, ex, ry + 10, summaryEmcAffordable.getOrDefault(entry.getKey(), true) ? COLOR_EMC : COLOR_MISSING, false);
+            g.text(this.font, emcText, ex, ry + 10, summaryEmcAffordable.getOrDefault(entry.getKey(), true) ? COLOR_EMC : COLOR_MISSING, false);
         }
     }
 
@@ -1648,7 +1655,7 @@ public class QuickCraftScreen extends Screen {
         return ItemStack.EMPTY;
     }
 
-    private void drawNode(GuiGraphics g, NodeView view) {
+    private void drawNode(GuiGraphicsExtractor g, NodeView view) {
         if (view.node.isMobSource()) {
             drawMobNode(g, view);
             return;
@@ -1669,8 +1676,8 @@ public class QuickCraftScreen extends Screen {
         g.fill(sx, sy, sx + w, sy + NodeView.HEIGHT, COLOR_NODE_BG);
 
         ItemStack icon = displayStack(view.node);
-        g.renderItem(icon, sx + 5, sy + 7);
-        g.renderItemDecorations(this.font, icon, sx + 5, sy + 7);
+        g.item(icon, sx + 5, sy + 7);
+        g.itemDecorations(this.font, icon, sx + 5, sy + 7);
 
         ItemStack stationIcon = cornerIconFor(view.node);
         boolean hasStationIcon = !stationIcon.isEmpty();
@@ -1685,46 +1692,46 @@ public class QuickCraftScreen extends Screen {
         }
         if (!badge.isEmpty()) {
             int badgeWidth = this.font.width(badge);
-            g.drawString(this.font, badge, textRight - badgeWidth, sy + 5, COLOR_CRAFT, false);
+            g.text(this.font, badge, textRight - badgeWidth, sy + 5, COLOR_CRAFT, false);
             nameWidth -= badgeWidth + 4;
         }
         String name = ellipsize(icon.getHoverName().getString(), nameWidth);
         int nameColor = (state == NodeState.DISABLED || dimmed) ? 0xFF9A9A9A : 0xFFFFFFFF;
-        g.drawString(this.font, name, sx + 26, sy + 5, nameColor, false);
+        g.text(this.font, name, sx + 26, sy + 5, nameColor, false);
 
         int subWidth = (hasStationIcon ? w - 42 : w - 30);
         String subText = this.font.plainSubstrByWidth(subLabel(view.node), subWidth);
-        g.drawString(this.font, subText, sx + 26, sy + 17, 0xFFB0B0B0, false);
+        g.text(this.font, subText, sx + 26, sy + 17, 0xFFB0B0B0, false);
 
         if (hasStationIcon) {
             g.pose().pushMatrix();
             g.pose().translate((float) (sx + w - 14), (float) (sy + NodeView.HEIGHT - 14));
             g.pose().scale(0.72F, 0.72F);
-            g.renderItem(stationIcon, 0, 0);
+            g.item(stationIcon, 0, 0);
             g.pose().popMatrix();
         }
     }
 
-    private void drawEye(GuiGraphics g, NodeView view, int x, int y) {
+    private void drawEye(GuiGraphicsExtractor g, NodeView view, int x, int y) {
         if (eyeHovered && view == hoveredView) g.fill(x - 1, y - 1, x + EYE_W + 1, y + EYE_H + 1, 0x40FFFFFF);
         boolean open = peekOpen.contains(ItemKey.of(view.node.output));
         g.blit(RenderPipelines.GUI_TEXTURED, open ? HIDE_TREE : VIEW_TREE, x, y, 0, 0, EYE_W, EYE_H, EYE_W, EYE_H);
     }
 
-    private void drawMobNode(GuiGraphics g, NodeView view) {
+    private void drawMobNode(GuiGraphicsExtractor g, NodeView view) {
         MobItemSource src = view.node.currentMob();
         drawSourceNode(g, view, view.node.mobSources.size(), src.mob().mobName(), mobDropLabel(src.drop()));
         EntityIcon.render(g, view.x + 1, view.y + 1, 28, NodeView.HEIGHT - 2, src.mob().entityId());
     }
 
-    private void drawHarvestNode(GuiGraphics g, NodeView view) {
+    private void drawHarvestNode(GuiGraphicsExtractor g, NodeView view) {
         BlockState plant = view.node.currentHarvest();
         drawSourceNode(g, view, view.node.harvest.size(), plant.getBlock().getName().getString(),
                 I18n.get("quickcraft.harvest.label"));
         BlockIcon.render(g, view.x + 1, view.y + 1, 28, NodeView.HEIGHT - 2, plant);
     }
 
-    private void drawSourceNode(GuiGraphics g, NodeView view, int count, String title, String label) {
+    private void drawSourceNode(GuiGraphicsExtractor g, NodeView view, int count, String title, String label) {
         int sx = view.x;
         int sy = view.y;
         int w = view.width;
@@ -1737,16 +1744,16 @@ public class QuickCraftScreen extends Screen {
         if (count > 1) {
             String badge = "[" + (Math.floorMod(view.node.mobIndex, count) + 1) + "/" + count + "]";
             int bw = this.font.width(badge);
-            g.drawString(this.font, badge, textRight - bw, sy + 5, COLOR_MOB, false);
+            g.text(this.font, badge, textRight - bw, sy + 5, COLOR_MOB, false);
             textRight -= bw + 4;
         }
         String name = ellipsize(title, Math.max(0, textRight - textX));
-        g.drawString(this.font, name, textX, sy + 5, 0xFFFFFFFF, false);
+        g.text(this.font, name, textX, sy + 5, 0xFFFFFFFF, false);
         String sub = this.font.plainSubstrByWidth(label, Math.max(0, sx + w - 4 - textX));
-        g.drawString(this.font, sub, textX, sy + 17, 0xFFB0B0B0, false);
+        g.text(this.font, sub, textX, sy + 17, 0xFFB0B0B0, false);
     }
 
-    private void drawEdge(GuiGraphics g, NodeView parent, NodeView child, double alpha) {
+    private void drawEdge(GuiGraphicsExtractor g, NodeView parent, NodeView child, double alpha) {
         if (alpha <= 0.001) return;
         int a = Mth.clamp((int) (alpha * 255), 0, 255);
         int color = (a << 24) | (COLOR_EDGE & 0x00FFFFFF);
@@ -1761,22 +1768,22 @@ public class QuickCraftScreen extends Screen {
             dashedH(g, midX, cx, cy, color);
             return;
         }
-        g.hLine(px, midX, py, color);
-        g.vLine(midX, py, cy, color);
-        g.hLine(midX, cx, cy, color);
+        g.horizontalLine(px, midX, py, color);
+        g.verticalLine(midX, py, cy, color);
+        g.horizontalLine(midX, cx, cy, color);
     }
 
-    private static void dashedH(GuiGraphics g, int x1, int x2, int y, int color) {
+    private static void dashedH(GuiGraphicsExtractor g, int x1, int x2, int y, int color) {
         int end = Math.max(x1, x2);
-        for (int x = Math.min(x1, x2); x <= end; x += 4) g.hLine(x, Math.min(x + 1, end), y, color);
+        for (int x = Math.min(x1, x2); x <= end; x += 4) g.horizontalLine(x, Math.min(x + 1, end), y, color);
     }
 
-    private static void dashedV(GuiGraphics g, int x, int y1, int y2, int color) {
+    private static void dashedV(GuiGraphicsExtractor g, int x, int y1, int y2, int color) {
         int end = Math.max(y1, y2);
-        for (int y = Math.min(y1, y2); y <= end; y += 4) g.vLine(x, y - 1, Math.min(y + 1, end), color);
+        for (int y = Math.min(y1, y2); y <= end; y += 4) g.verticalLine(x, y - 1, Math.min(y + 1, end), color);
     }
 
-    private void drawTooltip(GuiGraphics g, NodeView view, int mouseX, int mouseY) {
+    private void drawTooltip(GuiGraphicsExtractor g, NodeView view, int mouseX, int mouseY) {
         CraftNode node = view.node;
         if (node.isMobSource()) {
             drawMobTooltip(g, node, mouseX, mouseY);
@@ -1908,7 +1915,7 @@ public class QuickCraftScreen extends Screen {
         return out.toString();
     }
 
-    private void drawHarvestTooltip(GuiGraphics g, CraftNode node, int mouseX, int mouseY) {
+    private void drawHarvestTooltip(GuiGraphicsExtractor g, CraftNode node, int mouseX, int mouseY) {
         List<Component> lines = new ArrayList<>();
         lines.add(node.currentHarvest().getBlock().getName().withStyle(ChatFormatting.WHITE));
         lines.add(Component.translatable("quickcraft.harvest.tooltip", node.output.getHoverName()).withStyle(ChatFormatting.GRAY));
@@ -1918,7 +1925,7 @@ public class QuickCraftScreen extends Screen {
         g.setComponentTooltipForNextFrame(this.font, lines, mouseX, mouseY);
     }
 
-    private void drawMobTooltip(GuiGraphics g, CraftNode node, int mouseX, int mouseY) {
+    private void drawMobTooltip(GuiGraphicsExtractor g, CraftNode node, int mouseX, int mouseY) {
         MobItemSource src = node.currentMob();
         MobDropInfo mob = src.mob();
         List<Component> lines = new ArrayList<>();
@@ -2276,9 +2283,9 @@ public class QuickCraftScreen extends Screen {
             sendCraft(count, CraftPlanner.MAX_QUANTITY);
             return;
         }
-        this.minecraft.setScreen(new ConfirmScreen(confirmed -> {
+        QuickCraftClient.setScreen(new ConfirmScreen(confirmed -> {
             if (confirmed) sendCraft(count, CraftPlanner.MAX_QUANTITY);
-            else this.minecraft.setScreen(this);
+            else QuickCraftClient.setScreen(this);
         }, Component.translatable("quickcraft.screen.craft_max"),
                 Component.translatable("quickcraft.max_warning", count, target.getHoverName())));
     }

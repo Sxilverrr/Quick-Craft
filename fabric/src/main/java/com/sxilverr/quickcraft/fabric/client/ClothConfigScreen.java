@@ -9,8 +9,8 @@ import me.shedaniel.clothconfig2.api.ConfigCategory;
 import me.shedaniel.clothconfig2.api.ConfigEntryBuilder;
 import me.shedaniel.clothconfig2.impl.builders.SubCategoryBuilder;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
+import net.minecraft.locale.Language;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -53,7 +53,7 @@ public final class ClothConfigScreen {
     private static AbstractConfigListEntry<?> field(ConfigEntryBuilder eb, FabricConfigBuilder.Entry<?> entry) {
         Component name = Component.translatable(KEY + entry.name);
         String tooltipKey = KEY + entry.name + ".tooltip";
-        Component[] tooltip = I18n.exists(tooltipKey) ? new Component[]{Component.translatable(tooltipKey)} : new Component[0];
+        Component[] tooltip = Language.getInstance().has(tooltipKey) ? new Component[]{Component.translatable(tooltipKey)} : new Component[0];
         Optional<Component> invalid = Optional.of(Component.translatable(KEY + "invalid"));
         if (entry.def instanceof Boolean def) {
             FabricConfigBuilder.Entry<Boolean> e = (FabricConfigBuilder.Entry<Boolean>) entry;

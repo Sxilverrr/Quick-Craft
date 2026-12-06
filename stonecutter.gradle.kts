@@ -1,10 +1,18 @@
 plugins {
     id("dev.kikugie.stonecutter")
-    id("dev.architectury.loom") version "1.17-SNAPSHOT" apply false
-    id("architectury-plugin") version "3.5.168" apply false
-    id("com.gradleup.shadow") version "9.0.0" apply false
+    id("dev.architectury.loom-no-remap") version "1.17-SNAPSHOT" apply false
+    id("architectury-plugin") version "3.5.170" apply false
+    id("com.gradleup.shadow") version "9.4.3" apply false
 }
-stonecutter active "1.21.11" /* [SC] DO NOT EDIT */
+stonecutter active "26.1.2" /* [SC] DO NOT EDIT */
+
+stonecutter parameters {
+    val v26_3 = eval(metadata.version, ">=26.3")
+    replacement(v26_3, "pose.mulPose(", "pose.rotate(")
+    replacement(v26_3, "ModConfig.Type.COMMON", "ModConfig.Type.LOCAL")
+    replacement(v26_3, "player.drop(remainder, false)", "player.drop(remainder, false, net.minecraft.util.Prediction.SERVER_ONLY)")
+    replacement(v26_3, "player.drop(stack, false)", "player.drop(stack, false, net.minecraft.util.Prediction.SERVER_ONLY)")
+}
 
 stonecutter registerChiseled tasks.register("chiseledBuild", stonecutter.chiseled) {
     group = "project"

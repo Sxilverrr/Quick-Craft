@@ -35,12 +35,12 @@ public final class QuickCraftFabric implements ModInitializer {
         QuickCraftClientConfig.define(CLIENT_CONFIG);
         CLIENT_CONFIG.load();
 
-        PayloadTypeRegistry.playC2S().register(CraftRequestPacket.TYPE, CraftRequestPacket.STREAM_CODEC);
-        PayloadTypeRegistry.playC2S().register(AvailabilityRequestPacket.TYPE, AvailabilityRequestPacket.STREAM_CODEC);
-        PayloadTypeRegistry.playC2S().register(DepositTargetsRequestPacket.TYPE, DepositTargetsRequestPacket.STREAM_CODEC);
-        PayloadTypeRegistry.playS2C().register(AvailabilityResponsePacket.TYPE, AvailabilityResponsePacket.STREAM_CODEC);
-        PayloadTypeRegistry.playS2C().register(DepositTargetsResponsePacket.TYPE, DepositTargetsResponsePacket.STREAM_CODEC);
-        PayloadTypeRegistry.playS2C().register(HarvestSourcesPacket.TYPE, HarvestSourcesPacket.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(CraftRequestPacket.TYPE, CraftRequestPacket.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(AvailabilityRequestPacket.TYPE, AvailabilityRequestPacket.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(DepositTargetsRequestPacket.TYPE, DepositTargetsRequestPacket.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(AvailabilityResponsePacket.TYPE, AvailabilityResponsePacket.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(DepositTargetsResponsePacket.TYPE, DepositTargetsResponsePacket.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(HarvestSourcesPacket.TYPE, HarvestSourcesPacket.STREAM_CODEC);
         ServerPlayNetworking.registerGlobalReceiver(CraftRequestPacket.TYPE, (msg, ctx) -> CraftRequestPacket.handle(msg, ctx.player()));
         ServerPlayNetworking.registerGlobalReceiver(AvailabilityRequestPacket.TYPE, (msg, ctx) -> AvailabilityRequestPacket.handle(msg, ctx.player()));
         ServerPlayNetworking.registerGlobalReceiver(DepositTargetsRequestPacket.TYPE, (msg, ctx) -> DepositTargetsRequestPacket.handle(msg, ctx.player()));

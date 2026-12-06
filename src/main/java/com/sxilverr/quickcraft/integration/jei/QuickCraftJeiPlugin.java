@@ -1,5 +1,6 @@
 package com.sxilverr.quickcraft.integration.jei;
 
+import com.sxilverr.quickcraft.client.QuickCraftClient;
 import com.sxilverr.quickcraft.QuickCraftCommon;
 import com.sxilverr.quickcraft.crafting.ItemKey;
 import com.sxilverr.quickcraft.crafting.MachineRecipeOption;
@@ -156,7 +157,7 @@ public class QuickCraftJeiPlugin implements IModPlugin {
 
     private ItemStack ingredientUnderMouseInScreen() {
         Minecraft mc = Minecraft.getInstance();
-        Screen screen = mc.screen;
+        Screen screen = QuickCraftClient.screen();
         if (screen == null) return ItemStack.EMPTY;
         double mx = mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / (double) mc.getWindow().getScreenWidth();
         double my = mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / (double) mc.getWindow().getScreenHeight();

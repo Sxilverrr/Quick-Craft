@@ -14,7 +14,7 @@ public final class ClientNetworkHandler {
     public static void onAvailability(Map<ItemKey, Integer> counts, Map<ItemKey, ItemStack> sources,
                                       Map<ItemKey, ItemStack> samples, Stations stations) {
         BookmarkOverlay.setAvailability(counts);
-        if (Minecraft.getInstance().screen instanceof QuickCraftScreen screen) {
+        if (QuickCraftClient.screen() instanceof QuickCraftScreen screen) {
             screen.setAvailability(counts, sources, samples, stations);
         }
     }

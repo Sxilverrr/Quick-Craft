@@ -2,8 +2,8 @@ package com.sxilverr.quickcraft.client;
 
 import com.sxilverr.quickcraft.config.QuickCraftClientConfig;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -11,6 +11,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.SpawnEggItem;
@@ -49,6 +50,7 @@ public final class EntityIcon {
             if (type != null) {
                 try {
                     holder.entity = type.create(level, EntitySpawnReason.LOAD);
+                    if (holder.entity != null) holder.entity.setId(-1 - CACHE.size());
                 } catch (Throwable ignored) {
                 }
             }
@@ -56,7 +58,7 @@ public final class EntityIcon {
         });
     }
 
-    public static void render(GuiGraphics graphics, int x, int y, int w, int h, Identifier entityId) {
+    public static void render(GuiGraphicsExtractor graphics, int x, int y, int w, int h, Identifier entityId) {
         Holder holder = entityId == null ? null : holder(entityId);
         EntityRenderState state = holder == null || holder.entity == null ? null : extract(holder);
         if (state == null) {
@@ -78,7 +80,7 @@ public final class EntityIcon {
         advance(holder);
         try {
             EntityRenderState state = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(holder.entity).createRenderState(holder.entity, 1.0F);
-            state.lightCoords = LightTexture.FULL_BRIGHT;
+            state.lightCoords = LightCoordsUtil.FULL_BRIGHT;
             state.shadowPieces.clear();
             state.outlineColor = 0;
             return state;
@@ -113,9 +115,9 @@ public final class EntityIcon {
         }
     }
 
-    private static void fallback(GuiGraphics graphics, int x, int y, int w, int h, Identifier entityId) {
+    private static void fallback(GuiGraphicsExtractor graphics, int x, int y, int w, int h, Identifier entityId) {
         EntityType<?> type = entityId == null ? null : BuiltInRegistries.ENTITY_TYPE.getOptional(entityId).orElse(null);
-        SpawnEggItem egg = SpawnEggItem.byId(type);
-        graphics.renderFakeItem(new ItemStack(egg != null ? egg : Items.SPAWNER), x + (w - 16) / 2, y + (h - 16) / 2);
+        Item egg = type == null ? Items.SPAWNER : SpawnEggItem.byId(type).map(holder -> holder.value()).orElse(Items.SPAWNER);
+        graphics.fakeItem(new ItemStack(egg), x + (w - 16) / 2, y + (h - 16) / 2);
     }
 }

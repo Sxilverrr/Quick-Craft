@@ -135,10 +135,10 @@ public record CraftRequestPacket(ItemStack target, int quantity, Map<ItemKey, Id
                     msg.ingredientChoices(), msg.destinationId(), msg.machines());
         } catch (Throwable t) {
             QuickCraftCommon.LOGGER.error("Quick Craft craft failed for {}", msg.target(), t);
-            player.displayClientMessage(Component.translatable("quickcraft.chat.error")
-                    .withStyle(ChatFormatting.RED), false);
+            player.sendSystemMessage(Component.translatable("quickcraft.chat.error")
+                    .withStyle(ChatFormatting.RED));
             return;
         }
-        player.displayClientMessage(CraftFeedback.of(summary, msg.target()), false);
+        player.sendSystemMessage(CraftFeedback.of(summary, msg.target()));
     }
 }

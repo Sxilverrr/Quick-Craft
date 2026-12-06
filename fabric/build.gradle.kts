@@ -1,7 +1,7 @@
 @file:Suppress("UnstableApiUsage")
 
 plugins {
-    id("dev.architectury.loom")
+    id("dev.architectury.loom-no-remap")
     id("architectury-plugin")
     id("com.gradleup.shadow")
 }
@@ -46,25 +46,25 @@ repositories {
 
 dependencies {
     minecraft("com.mojang:minecraft:$minecraft")
-    mappings(loom.officialMojangMappings())
-    modImplementation("net.fabricmc:fabric-loader:${common.mod.dep("fabric_loader")}")
-    modImplementation("net.fabricmc.fabric-api:fabric-api:${common.mod.dep("fabric_api")}")
+    implementation("net.fabricmc:fabric-loader:${common.mod.dep("fabric_loader")}")
+    implementation("net.fabricmc.fabric-api:fabric-api:${common.mod.dep("fabric_api")}")
 
-    modCompileOnly("me.shedaniel.cloth:cloth-config-fabric:${common.mod.dep("cloth_config")}") {
+    compileOnly("me.shedaniel.cloth:cloth-config-fabric:${common.mod.dep("cloth_config")}") {
         exclude(group = "net.fabricmc.fabric-api")
     }
-    modLocalRuntime("me.shedaniel.cloth:cloth-config-fabric:${common.mod.dep("cloth_config")}") {
+    localRuntime("me.shedaniel.cloth:cloth-config-fabric:${common.mod.dep("cloth_config")}") {
         exclude(group = "net.fabricmc.fabric-api")
     }
-    modCompileOnly("maven.modrinth:modmenu:${common.mod.dep("mod_menu")}") { isTransitive = false }
-    modLocalRuntime("maven.modrinth:modmenu:${common.mod.dep("mod_menu")}") { isTransitive = false }
+    compileOnly("maven.modrinth:modmenu:${common.mod.dep("mod_menu")}") { isTransitive = false }
+    localRuntime("maven.modrinth:modmenu:${common.mod.dep("mod_menu")}") { isTransitive = false }
 
-    modLocalRuntime("mezz.jei:jei-$minecraft-fabric:${common.mod.dep("jei")}") { isTransitive = false }
-    modLocalRuntime("net.mezzdev.config:mezz_config-$minecraft-fabric:${common.mod.dep("mezz_config")}") { isTransitive = false }
+    localRuntime("mezz.jei:jei-$minecraft-fabric:${common.mod.dep("jei")}") { isTransitive = false }
+    localRuntime("net.mezzdev.config:mezz_config-$minecraft-fabric:${common.mod.dep("mezz_config")}") { isTransitive = false }
+    localRuntime("net.mezzdev.config:mezz_config_gui-$minecraft-fabric:${common.mod.dep("mezz_config_gui")}") { isTransitive = false }
 
-    modCompileOnly("maven.modrinth:travelersbackpack:YQ2jBwbk")
+    compileOnly("maven.modrinth:travelersbackpack:${common.mod.dep("travelers_backpack_fabric")}")
 
-    commonBundle(project(common.path, "namedElements")) { isTransitive = false }
+    commonBundle(project(common.path)) { isTransitive = false }
     shadowBundle(project(common.path, "transformProductionFabric")) { isTransitive = false }
 }
 
@@ -77,23 +77,17 @@ loom {
 
 java {
     withSourcesJar()
-    targetCompatibility = JavaVersion.VERSION_21
-    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_25
+    sourceCompatibility = JavaVersion.VERSION_25
 }
 
 tasks.jar {
     archiveClassifier = "dev"
 }
 
-tasks.remapJar {
-    input = tasks.shadowJar.get().archiveFile
-    archiveClassifier = null
-    dependsOn(tasks.shadowJar)
-}
-
 tasks.shadowJar {
     configurations = listOf(shadowBundle)
-    archiveClassifier = "dev-shadow"
+    archiveClassifier = null
     exclude("architectury.common.json")
 }
 
@@ -106,6 +100,10 @@ tasks.processResources {
     )
 }
 
+tasks.assemble {
+    dependsOn(tasks.shadowJar)
+}
+
 tasks.build {
     group = "versioned"
     description = "Must run through 'chiseledBuild'"
@@ -114,7 +112,7 @@ tasks.build {
 tasks.register<Copy>("buildAndCollect") {
     group = "versioned"
     description = "Must run through 'chiseledBuild'"
-    from(tasks.remapJar.get().archiveFile, tasks.remapSourcesJar.get().archiveFile)
+    from(tasks.shadowJar.get().archiveFile, tasks.named<Jar>("sourcesJar").get().archiveFile)
     into(rootProject.layout.buildDirectory.file("libs/${mod.version}/$loader"))
     dependsOn("build")
 }

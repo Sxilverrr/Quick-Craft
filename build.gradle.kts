@@ -1,5 +1,5 @@
 plugins {
-    id("dev.architectury.loom")
+    id("dev.architectury.loom-no-remap")
     id("architectury-plugin")
 }
 
@@ -22,18 +22,17 @@ repositories {
 
 dependencies {
     minecraft("com.mojang:minecraft:$minecraft")
-    mappings(loom.officialMojangMappings())
-    modImplementation("net.fabricmc:fabric-loader:${mod.dep("fabric_loader")}")
+    implementation("net.fabricmc:fabric-loader:${mod.dep("fabric_loader")}")
     compileOnly("mezz.jei:jei-$minecraft-common-api:${mod.dep("jei")}")
-    modCompileOnly("maven.modrinth:just-enough-resources-jer:wtZJoBTD")
-    modCompileOnly("maven.modrinth:storagedrawers:R50iQgTX")
-    modCompileOnly("maven.modrinth:travelersbackpack:YQ2jBwbk")
+    compileOnly("maven.modrinth:just-enough-resources-jer:${mod.dep("jer_fabric")}")
+    compileOnly("maven.modrinth:storagedrawers:${mod.dep("storage_drawers_fabric")}")
+    compileOnly("maven.modrinth:travelersbackpack:${mod.dep("travelers_backpack_fabric")}")
 }
 
 java {
     withSourcesJar()
-    targetCompatibility = JavaVersion.VERSION_21
-    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_25
+    sourceCompatibility = JavaVersion.VERSION_25
 }
 
 tasks.build {

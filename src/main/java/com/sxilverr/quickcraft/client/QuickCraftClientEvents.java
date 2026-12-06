@@ -5,7 +5,7 @@ import com.sxilverr.quickcraft.integration.QuickCraftIntegrations;
 import com.sxilverr.quickcraft.mixin.AbstractContainerScreenAccessor;
 import com.sxilverr.quickcraft.network.QuickCraftNetwork;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
@@ -30,14 +30,14 @@ public final class QuickCraftClientEvents {
             QuickCraftNetwork.requestAvailability(BookmarkOverlay.requestedKeys());
         }
 
-        if (mc.screen != null) return;
+        if (QuickCraftClient.screen() != null) return;
 
         while (QuickCraftClient.OPEN_KEY.consumeClick()) {
             ItemStack target = mc.player.getMainHandItem();
             if (target.isEmpty()) continue;
             if (QuickCraftConfig.openOnlyWithRecipe() && mc.level != null
                     && !ClientRecipeCache.hasRecipe(mc.level, target)) continue;
-            mc.setScreen(new QuickCraftScreen(target.copy(), 1));
+            QuickCraftClient.setScreen(new QuickCraftScreen(target.copy(), 1));
         }
 
         if (BookmarkOverlay.isActive()) {
@@ -56,9 +56,9 @@ public final class QuickCraftClientEvents {
         }
     }
 
-    public static void onRenderGui(GuiGraphics graphics) {
+    public static void onRenderGui(GuiGraphicsExtractor graphics) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.screen != null || mc.player == null || !BookmarkOverlay.isActive()) return;
+        if (QuickCraftClient.screen() != null || mc.player == null || !BookmarkOverlay.isActive()) return;
         BookmarkOverlay.render(graphics,
                 mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight(), false, 0, 0);
     }
@@ -88,7 +88,7 @@ public final class QuickCraftClientEvents {
         if (screen instanceof AbstractContainerScreen<?> && mc.player != null) {
             mc.player.closeContainer();
         }
-        mc.setScreen(new QuickCraftScreen(target.copy(), 1));
+        QuickCraftClient.setScreen(new QuickCraftScreen(target.copy(), 1));
         return true;
     }
 

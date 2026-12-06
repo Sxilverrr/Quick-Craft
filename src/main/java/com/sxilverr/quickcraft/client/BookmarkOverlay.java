@@ -5,7 +5,7 @@ import com.sxilverr.quickcraft.config.QuickCraftConfig;
 import com.sxilverr.quickcraft.crafting.ItemKey;
 import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
@@ -154,7 +154,7 @@ public final class BookmarkOverlay {
         return false;
     }
 
-    public static void render(GuiGraphics g, int screenW, int screenH, boolean interactive, int mouseX, int mouseY) {
+    public static void render(GuiGraphicsExtractor g, int screenW, int screenH, boolean interactive, int mouseX, int mouseY) {
         if (!active) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
@@ -174,11 +174,11 @@ public final class BookmarkOverlay {
 
         boolean xHover = interactive && inLocalRect(mouseX, mouseY, ox, oy, X_LX, X_LY, X_LW, X_LH);
         g.fill(X_LX, X_LY, X_LX + X_LW, X_LY + X_LH, xHover ? 0xFFAA3030 : 0x80000000);
-        g.drawString(mc.font, "×", X_LX + 3, X_LY + 1, 0xFFFFFFFF, false);
+        g.text(mc.font, "×", X_LX + 3, X_LY + 1, 0xFFFFFFFF, false);
 
         boolean locHover = interactive && inLocalRect(mouseX, mouseY, ox, oy, LOC_LX, LOC_LY, LOC_LW, LOC_LH);
         g.fill(LOC_LX, LOC_LY, LOC_LX + LOC_LW, LOC_LY + LOC_LH, locHover ? 0xFF3060AA : 0x80000000);
-        g.drawString(mc.font, I18n.get(CORNER_LABELS[cornerIndex]), LOC_LX + 3, LOC_LY + 1, 0xFFFFFFFF, false);
+        g.text(mc.font, I18n.get(CORNER_LABELS[cornerIndex]), LOC_LX + 3, LOC_LY + 1, 0xFFFFFFFF, false);
 
         int bodyTop = HEADER_H + 1;
         boolean anim = QuickCraftConfig.pinnedListAnimation();
@@ -199,18 +199,18 @@ public final class BookmarkOverlay {
                 double p = Mth.clamp((elapsed - (long) r * APPEAR_ROW_STAGGER) / (double) APPEAR_ROW_SLIDE, 0.0, 1.0);
                 rx = (int) ((1 - easeIn(p)) * LOCAL_W);
             }
-            g.renderItem(stack, rx + 2, y);
+            g.item(stack, rx + 2, y);
             int color = has >= need ? QuickCraftClientConfig.colorAvailable()
                     : (has > 0 ? QuickCraftClientConfig.colorCrafted() : QuickCraftClientConfig.colorMissing());
-            g.drawString(mc.font, has + "/" + need, rx + 21, y + 4, color, false);
+            g.text(mc.font, has + "/" + need, rx + 21, y + 4, color, false);
         }
         g.disableScissor();
 
         if (scroll > 0) {
-            g.drawString(mc.font, "^", LOCAL_W - 8, HEADER_H + 2, 0xFFFFFFFF, false);
+            g.text(mc.font, "^", LOCAL_W - 8, HEADER_H + 2, 0xFFFFFFFF, false);
         }
         if (scroll < maxScroll()) {
-            g.drawString(mc.font, "v", LOCAL_W - 8, h - 9, 0xFFFFFFFF, false);
+            g.text(mc.font, "v", LOCAL_W - 8, h - 9, 0xFFFFFFFF, false);
         }
 
         g.pose().popMatrix();
