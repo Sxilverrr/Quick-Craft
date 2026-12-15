@@ -89,6 +89,7 @@ public class QuickCraftScreen extends Screen {
     private static final float HOVER_BULGE = 1.12F;
     private static final double MIN_ICON_SCALE = 0.25;
     private static final double MIN_TEXT_SCALE = 0.5;
+    private static final int MAX_DETAILED_NODES = 150;
     private static final int MAX_NODE_WIDTH = 300;
     private static final int COLOR_MOB = 0xFFB07CE8;
     private static final int MAX_MOB_SOURCES = 10;
@@ -1244,6 +1245,7 @@ public class QuickCraftScreen extends Screen {
             }
             eachShown(g, shown, this::drawNodeBox);
         });
+        if (shown.size() > MAX_DETAILED_NODES) return;
         double pixelScale = zoom * Minecraft.getInstance().getWindow().getGuiScale();
         if (pixelScale >= MIN_ICON_SCALE) eachShown(g, shown, this::drawNodeIcons);
         if (pixelScale >= MIN_TEXT_SCALE) g.drawManaged(() -> eachShown(g, shown, this::drawNodeText));

@@ -69,6 +69,7 @@ public final class ItemSourceFactory {
         }
         if (dimensionalNetwork != null) out.add(dimensionalNetwork);
         if (ae2) Ae2ItemSource.addWireless(player, seenNetworks, out);
+        if (refinedStorage) Rs2ItemSource.addWireless(player, seenNetworks, out);
         if (backpacks) SophisticatedBackpackSource.addBackpacks(player, out);
         if (projecte) AlchBagSource.addBags(player, out);
         addExtraItemSources(player, extraSources, blacklist, out);
