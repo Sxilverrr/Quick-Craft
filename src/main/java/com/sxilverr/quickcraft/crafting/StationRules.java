@@ -75,6 +75,9 @@ public final class StationRules {
 
             block("tconstruct", Station.CRAFTING, "tconstruct:crafting_station"),
             block("twilightforest", Station.CRAFTING, "twilightforest:uncrafting_table"),
+            block("justenoughcraftingtables", Station.CRAFTING,
+                    "justenoughcraftingtables:crafting_station", "justenoughcraftingtables:crafting_station_slab"),
+            block("craftingstation", Station.CRAFTING, "craftingstation:crafting_station", "craftingstation:crafting_station_slab"),
             block("tacz", Station.GUN_SMITH_TABLE, "tacz:gun_smith_table"),
             block("tacz", Station.AMMO_ASSEMBLY_TABLE, "tacz:workbench_a"),
             block("tacz", Station.ATTACHMENT_TABLE, "tacz:workbench_c"),
