@@ -70,6 +70,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
 
 public class QuickCraftScreen extends Screen {
     private final int COLOR_HAVE = QuickCraftClientConfig.colorAvailable();
@@ -91,6 +92,8 @@ public class QuickCraftScreen extends Screen {
     private static final long ROW_STAGGER = 20;
     private static final long ROW_SLIDE = 120;
     private static final float HOVER_BULGE = 1.12F;
+    private static final double MIN_ICON_SCALE = 0.25;
+    private static final double MIN_TEXT_SCALE = 0.5;
     private static final int MAX_NODE_WIDTH = 300;
     private static final int COLOR_MOB = 0xFFB07CE8;
     private static final int MAX_MOB_SOURCES = 10;
@@ -755,6 +758,10 @@ public class QuickCraftScreen extends Screen {
 
     public void setAvailability(Map<ItemKey, Integer> counts, Map<ItemKey, ItemStack> sources,
                                 Map<ItemKey, ItemStack> samples, Stations stations) {
+        boolean changed = !stations.equals(serverStations);
+        for (Map.Entry<ItemKey, Integer> entry : counts.entrySet()) {
+            if (!entry.getValue().equals(haveCounts.get(entry.getKey()))) changed = true;
+        }
         serverStations = stations;
         haveCounts.putAll(counts);
         for (ItemKey key : counts.keySet()) {
@@ -765,6 +772,7 @@ public class QuickCraftScreen extends Screen {
             if (sample == null) damageSamples.remove(key);
             else damageSamples.put(key, sample);
         }
+        if (!changed) return;
         applyingAvailability = true;
         rebuild();
         applyingAvailability = false;
@@ -820,24 +828,11 @@ public class QuickCraftScreen extends Screen {
                 || overControlsArea(mouseX, mouseY) || overTab(mouseX, mouseY, HIST_X) || overHistoryPanel(mouseX, mouseY);
         hoveredView = (overChrome || (showSummary && overSummaryPanel(mouseX, mouseY))) ? null : nodeAt(mouseX, mouseY);
         eyeHovered = hoveredView != null && hasEye(hoveredView.node) && overEye(hoveredView, mouseX, mouseY);
-        boolean bulge = QuickCraftConfig.hoverBulge() && hoveredView != null;
 
         g.pose().pushMatrix();
         g.pose().translate((float) panX, (float) panY);
         g.pose().scale((float) zoom, (float) zoom);
-        if (animate && root != null) {
-            drawTreeAnimated(g);
-        } else {
-            for (NodeView view : layout.ordered) {
-                for (CraftNode child : view.node.children) {
-                    drawEdge(g, view, layout.views.get(child), 1.0);
-                }
-            }
-            for (NodeView view : layout.ordered) {
-                if (bulge && view == hoveredView) drawNodeScaled(g, view, HOVER_BULGE);
-                else drawNode(g, view);
-            }
-        }
+        if (root != null) drawTree(g);
         g.pose().popMatrix();
 
         g.nextStratum();
@@ -1200,43 +1195,59 @@ public class QuickCraftScreen extends Screen {
         return head + "…";
     }
 
-    private void drawNodeScaled(GuiGraphics g, NodeView view, float scale) {
-        float cx = view.x + view.width / 2.0F;
-        float cy = view.y + NodeView.HEIGHT / 2.0F;
-        g.pose().pushMatrix();
-        g.pose().translate((float) cx, (float) cy);
-        g.pose().scale(scale, scale);
-        g.pose().translate((float) (-cx), (float) (-cy));
-        drawNode(g, view);
-        g.pose().popMatrix();
+    private record Placed(NodeView view, double cx, double cy, double scale) {
     }
 
-    private void drawTreeAnimated(GuiGraphics g) {
-        long now = Util.getMillis();
-        long elapsed = now - treeAnimStart;
+    private void drawTree(GuiGraphics g) {
         animData.clear();
-        NodeView rootView = layout.views.get(root);
-        computeAnim(root, rootView.x + rootView.width / 2.0, rootView.y + NodeView.HEIGHT / 2.0, elapsed, now);
-
-        for (NodeView view : layout.ordered) {
-            double[] pa = animData.get(view.node);
-            if (pa == null) continue;
-            for (CraftNode child : view.node.children) {
-                double[] ca = animData.get(child);
-                if (ca == null || ca[2] <= 0.001) continue;
-                drawEdge(g, view, layout.views.get(child), ca[2]);
-            }
+        if (animate) {
+            long now = Util.getMillis();
+            NodeView rootView = layout.views.get(root);
+            computeAnim(root, rootView.x + rootView.width / 2.0, rootView.y + NodeView.HEIGHT / 2.0, now - treeAnimStart, now);
         }
+        double left = -panX / zoom;
+        double top = -panY / zoom;
+        double right = (this.width - panX) / zoom;
+        double bottom = (this.height - panY) / zoom;
         boolean bulge = QuickCraftConfig.hoverBulge() && hoveredView != null;
+
+        List<Placed> shown = new ArrayList<>();
         for (NodeView view : layout.ordered) {
             double[] a = animData.get(view.node);
-            if (a == null || a[2] <= 0.001) continue;
-            double s = bulge && view == hoveredView ? a[2] * HOVER_BULGE : a[2];
+            if (animate && (a == null || a[2] <= 0.001)) continue;
+            double cx = a == null ? view.x + view.width / 2.0 : a[0];
+            double cy = a == null ? view.y + NodeView.HEIGHT / 2.0 : a[1];
+            double s = (a == null ? 1.0 : a[2]) * (bulge && view == hoveredView ? HOVER_BULGE : 1.0);
+            double hw = view.width * s / 2.0 + 1;
+            double hh = NodeView.HEIGHT * s / 2.0 + 1;
+            if (cx + hw < left || cx - hw > right || cy + hh < top || cy - hh > bottom) continue;
+            shown.add(new Placed(view, cx, cy, s));
+        }
+
+        for (NodeView view : layout.ordered) {
+            int py = view.y + NodeView.HEIGHT / 2;
+            for (CraftNode child : view.node.children) {
+                NodeView cv = layout.views.get(child);
+                int cy = cv.y + NodeView.HEIGHT / 2;
+                if (cv.x < left || view.x + view.width > right || Math.max(py, cy) < top || Math.min(py, cy) > bottom) continue;
+                double[] ca = animData.get(child);
+                drawEdge(g, view, cv, !animate ? 1.0 : ca == null ? 0.0 : ca[2]);
+            }
+        }
+        eachShown(g, shown, this::drawNodeBox);
+        double pixelScale = zoom * Minecraft.getInstance().getWindow().getGuiScale();
+        if (pixelScale >= MIN_ICON_SCALE) eachShown(g, shown, this::drawNodeIcons);
+        if (pixelScale >= MIN_TEXT_SCALE) eachShown(g, shown, this::drawNodeText);
+    }
+
+    private static void eachShown(GuiGraphics g, List<Placed> shown, BiConsumer<GuiGraphics, NodeView> draw) {
+        for (Placed p : shown) {
+            NodeView v = p.view();
             g.pose().pushMatrix();
-            g.pose().translate((float) a[0], (float) a[1]);
-            g.pose().scale((float) s, (float) s);
-            g.pose().translate((float) (-(view.x + view.width / 2.0)), (float) (-(view.y + NodeView.HEIGHT / 2.0)));
-            drawNode(g, view);
+            g.pose().translate((float) p.cx(), (float) p.cy());
+            g.pose().scale((float) p.scale(), (float) p.scale());
+            g.pose().translate((float) (-(v.x + v.width / 2.0)), (float) (-(v.y + NodeView.HEIGHT / 2.0)));
+            draw.accept(g, v);
             g.pose().popMatrix();
         }
     }
@@ -1648,55 +1659,38 @@ public class QuickCraftScreen extends Screen {
         return ItemStack.EMPTY;
     }
 
-    private void drawNode(GuiGraphics g, NodeView view) {
-        if (view.node.isMobSource()) {
-            drawMobNode(g, view);
+    private void drawNodeBox(GuiGraphics g, NodeView view) {
+        int border = COLOR_MOB;
+        if (!view.node.isMobSource() && !view.node.isHarvestSource()) {
+            NodeState state = stateFor(view.node);
+            int base = colorFor(state);
+            border = state != NodeState.MISSING && isDimmed(view.node) ? dim(base) : base;
+        }
+        g.fill(view.x - 1, view.y - 1, view.x + view.width + 1, view.y + NodeView.HEIGHT + 1, border);
+        g.fill(view.x, view.y, view.x + view.width, view.y + NodeView.HEIGHT, COLOR_NODE_BG);
+    }
+
+    private void drawNodeIcons(GuiGraphics g, NodeView view) {
+        CraftNode node = view.node;
+        if (node.isMobSource()) {
+            EntityIcon.render(g, view.x + 1, view.y + 1, 28, NodeView.HEIGHT - 2, node.currentMob().mob().entityId());
             return;
         }
-        if (view.node.isHarvestSource()) {
-            drawHarvestNode(g, view);
+        if (node.isHarvestSource()) {
+            BlockIcon.render(g, view.x + 1, view.y + 1, 28, NodeView.HEIGHT - 2, node.currentHarvest());
             return;
         }
         int sx = view.x;
         int sy = view.y;
         int w = view.width;
 
-        NodeState state = stateFor(view.node);
-        int base = colorFor(state);
-        boolean dimmed = state != NodeState.MISSING && isDimmed(view.node);
-        int border = dimmed ? dim(base) : base;
-        g.fill(sx - 1, sy - 1, sx + w + 1, sy + NodeView.HEIGHT + 1, border);
-        g.fill(sx, sy, sx + w, sy + NodeView.HEIGHT, COLOR_NODE_BG);
-
-        ItemStack icon = displayStack(view.node);
+        ItemStack icon = displayStack(node);
         g.renderItem(icon, sx + 5, sy + 7);
         g.renderItemDecorations(this.font, icon, sx + 5, sy + 7);
+        if (hasEye(node)) drawEye(g, view, sx + w - 2 - EYE_W, sy + 2);
 
-        ItemStack stationIcon = cornerIconFor(view.node);
-        boolean hasStationIcon = !stationIcon.isEmpty();
-
-        String badge = recipeBadge(view.node);
-        int nameWidth = w - 30;
-        int textRight = sx + w - 4;
-        if (hasEye(view.node)) {
-            drawEye(g, view, sx + w - 2 - EYE_W, sy + 2);
-            textRight -= EYE_W + 2;
-            nameWidth -= EYE_W + 2;
-        }
-        if (!badge.isEmpty()) {
-            int badgeWidth = this.font.width(badge);
-            g.drawString(this.font, badge, textRight - badgeWidth, sy + 5, COLOR_CRAFT, false);
-            nameWidth -= badgeWidth + 4;
-        }
-        String name = ellipsize(icon.getHoverName().getString(), nameWidth);
-        int nameColor = (state == NodeState.DISABLED || dimmed) ? 0xFF9A9A9A : 0xFFFFFFFF;
-        g.drawString(this.font, name, sx + 26, sy + 5, nameColor, false);
-
-        int subWidth = (hasStationIcon ? w - 42 : w - 30);
-        String subText = this.font.plainSubstrByWidth(subLabel(view.node), subWidth);
-        g.drawString(this.font, subText, sx + 26, sy + 17, 0xFFB0B0B0, false);
-
-        if (hasStationIcon) {
+        ItemStack stationIcon = cornerIconFor(node);
+        if (!stationIcon.isEmpty()) {
             g.pose().pushMatrix();
             g.pose().translate((float) (sx + w - 14), (float) (sy + NodeView.HEIGHT - 14));
             g.pose().scale(0.72F, 0.72F);
@@ -1705,32 +1699,55 @@ public class QuickCraftScreen extends Screen {
         }
     }
 
+    private void drawNodeText(GuiGraphics g, NodeView view) {
+        CraftNode node = view.node;
+        if (node.isMobSource()) {
+            MobItemSource src = node.currentMob();
+            drawSourceText(g, view, node.mobSources.size(), src.mob().mobName(), mobDropLabel(src.drop()));
+            return;
+        }
+        if (node.isHarvestSource()) {
+            drawSourceText(g, view, node.harvest.size(), node.currentHarvest().getBlock().getName().getString(),
+                    I18n.get("quickcraft.harvest.label"));
+            return;
+        }
+        int sx = view.x;
+        int sy = view.y;
+        int w = view.width;
+
+        NodeState state = stateFor(node);
+        boolean dimmed = state != NodeState.MISSING && isDimmed(node);
+        String badge = recipeBadge(node);
+        int nameWidth = w - 30;
+        int textRight = sx + w - 4;
+        if (hasEye(node)) {
+            textRight -= EYE_W + 2;
+            nameWidth -= EYE_W + 2;
+        }
+        if (!badge.isEmpty()) {
+            int badgeWidth = this.font.width(badge);
+            g.drawString(this.font, badge, textRight - badgeWidth, sy + 5, COLOR_CRAFT, false);
+            nameWidth -= badgeWidth + 4;
+        }
+        String name = ellipsize(displayStack(node).getHoverName().getString(), nameWidth);
+        int nameColor = (state == NodeState.DISABLED || dimmed) ? 0xFF9A9A9A : 0xFFFFFFFF;
+        g.drawString(this.font, name, sx + 26, sy + 5, nameColor, false);
+
+        int subWidth = cornerIconFor(node).isEmpty() ? w - 30 : w - 42;
+        String subText = this.font.plainSubstrByWidth(subLabel(node), subWidth);
+        g.drawString(this.font, subText, sx + 26, sy + 17, 0xFFB0B0B0, false);
+    }
+
     private void drawEye(GuiGraphics g, NodeView view, int x, int y) {
         if (eyeHovered && view == hoveredView) g.fill(x - 1, y - 1, x + EYE_W + 1, y + EYE_H + 1, 0x40FFFFFF);
         boolean open = peekOpen.contains(ItemKey.of(view.node.output));
         g.blit(RenderPipelines.GUI_TEXTURED, open ? HIDE_TREE : VIEW_TREE, x, y, 0, 0, EYE_W, EYE_H, EYE_W, EYE_H);
     }
 
-    private void drawMobNode(GuiGraphics g, NodeView view) {
-        MobItemSource src = view.node.currentMob();
-        drawSourceNode(g, view, view.node.mobSources.size(), src.mob().mobName(), mobDropLabel(src.drop()));
-        EntityIcon.render(g, view.x + 1, view.y + 1, 28, NodeView.HEIGHT - 2, src.mob().entityId());
-    }
-
-    private void drawHarvestNode(GuiGraphics g, NodeView view) {
-        BlockState plant = view.node.currentHarvest();
-        drawSourceNode(g, view, view.node.harvest.size(), plant.getBlock().getName().getString(),
-                I18n.get("quickcraft.harvest.label"));
-        BlockIcon.render(g, view.x + 1, view.y + 1, 28, NodeView.HEIGHT - 2, plant);
-    }
-
-    private void drawSourceNode(GuiGraphics g, NodeView view, int count, String title, String label) {
+    private void drawSourceText(GuiGraphics g, NodeView view, int count, String title, String label) {
         int sx = view.x;
         int sy = view.y;
         int w = view.width;
-
-        g.fill(sx - 1, sy - 1, sx + w + 1, sy + NodeView.HEIGHT + 1, COLOR_MOB);
-        g.fill(sx, sy, sx + w, sy + NodeView.HEIGHT, COLOR_NODE_BG);
 
         int textX = sx + 32;
         int textRight = sx + w - 4;
